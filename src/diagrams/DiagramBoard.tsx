@@ -232,11 +232,12 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   }, []);
   const wasEmpty = useRef(empty);
   useEffect(() => {
+    if (empty) setPanelOpen(false);
     if (wasEmpty.current !== empty) {
       wasEmpty.current = empty;
       setWelcome(empty);
     }
-  }, [empty]);
+  }, [empty, setPanelOpen]);
   const active = state.activeDiagramId;
   const hash = useHash();
   const { screenToFlowPosition, setCenter, getViewport, setViewport, fitView } = useReactFlow();

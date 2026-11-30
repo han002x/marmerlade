@@ -5,6 +5,7 @@ import { isSequence, statements, validateSequence } from '../sequence/model';
 import { diagramSvg } from '../mermaid/svg';
 import { activeAppearance } from '../theme';
 import { tidyAsPreview } from '../tidy';
+import { growForImport } from '../diagrams/growForImport';
 
 /**
  * Source box for a workspace with no diagram open. Pasted Mermaid creates a
@@ -25,15 +26,21 @@ export function PasteSource() {
     const store = useDiagram.getState();
     try {
       if (isSequence(src)) {
-        await (statements(src).length ? diagramSvg(src, activeAppearance()) : validateSequence(src));
+        const svg = statements(src).length ? await diagramSvg(src, activeAppearance()) : (await validateSequence(src), null);
         if (latest.current !== src) return;
         store.createDiagram({ kind: 'sequence', source: src });
+        if (svg) growForImport(useDiagram.getState().activeDiagramId, svg);
         return;
       }
       const parsed = parseMermaid(src);
       if (!parsed.ok) return setErr(parsed.error);
       store.createDiagram({ kind: 'flowchart', nodes: [], edges: [] });
-      if (store.syncMermaid(src, { tidy: true }).ok) await tidyAsPreview(undefined, { undoable: false, fitText: true });
+      if (store.syncMermaid(src, { tidy: true }).ok) {
+        const id = useDiagram.getState().activeDiagramId;
+        await tidyAsPreview(undefined, { undoable: false, fitText: true });
+        const svg = await diagramSvg(src, activeAppearance());
+        growForImport(id, svg);
+      }
     } catch (error) {
       if (latest.current === src) setErr(String(error));
     }

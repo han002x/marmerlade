@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { EditorSlots } from './diagrams/editorSlots';
 import DiagramBoard from './diagrams/DiagramBoard';
-import { useEmbeddedFit, useWorkspaceZoom } from './diagrams/useWorkspaceZoom';
+import { embeddedFitOptions, useEmbeddedFit, useWorkspaceZoom } from './diagrams/useWorkspaceZoom';
 import { ToolButton } from './components/ToolButton';
 import { ExportMenu, type ExportFormat } from './components/ExportMenu';
 import { Activity, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -131,7 +131,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
   const undo = useDiagram((s) => s.undo);
   const { fitView, screenToFlowPosition, getZoom, setViewport } = useReactFlow();
   useWorkspaceZoom(slots?.workspaceZoom);
-  useEmbeddedFit(slots ? { maxZoom: slots.workspaceZoom, padding: 0.18 } : undefined);
+  useEmbeddedFit(slots ? embeddedFitOptions(slots.workspaceZoom) : undefined);
   const embedded = Boolean(slots);
   const canvasRef = useRef<HTMLDivElement>(null);
   const flowStore = useStoreApi();
@@ -1222,7 +1222,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         preventScrolling={!slots}
         autoPanOnNodeDrag={!slots}
         autoPanOnConnect={!slots}
-        minZoom={slots ? 0.05 : undefined}
+        minZoom={slots ? embeddedFitOptions(slots.workspaceZoom).minZoom : undefined}
         maxZoom={8}
         fitView={!slots}
       >

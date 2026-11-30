@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { ConnectionMode, ReactFlow, ReactFlowProvider, useNodesState, type Edge, type Node } from '@xyflow/react';
+import { useEffect, useMemo, useRef } from 'react';
+import { ConnectionMode, ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow, type Edge, type Node } from '@xyflow/react';
 import { DiagramNode } from '../components/DiagramNode';
 import { SheetNode } from '../components/SheetNode';
 import { DiagramEdge } from '../components/DiagramEdge';
@@ -7,6 +7,9 @@ import { childrenOf, groupOrigin, sheets, visibleGraph } from '../fold';
 import { nodeSize } from '../layout';
 import { autoSides } from '../edgePath';
 import type { DiagramEntity } from '../types';
+import { embeddedFitOptions } from './useWorkspaceZoom';
+
+const fitOptions = embeddedFitOptions();
 
 const nodeTypes = { diagram: DiagramNode, sheet: SheetNode };
 const edgeTypes = { diagram: DiagramEdge };
@@ -60,8 +63,23 @@ export function FlowPreview({ entity }: { entity: FlowEntity }) {
 
 function PreviewCanvas({ graph }: { graph: { nodes: Node[]; edges: Edge[] } }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes);
+  const container = useRef<HTMLDivElement>(null);
+  const initialized = useNodesInitialized();
+  const { fitView } = useReactFlow();
   useEffect(() => setNodes(graph.nodes), [graph.nodes, setNodes]);
-  return <ReactFlow nodes={nodes} onNodesChange={onNodesChange} edges={graph.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-    fitView fitViewOptions={{ padding: 0.18, maxZoom: 1 }} connectionMode={ConnectionMode.Loose} nodesDraggable={false} nodesConnectable={false}
-    elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} />;
+  useEffect(() => {
+    if (!initialized || !container.current) return;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { void fitView(fitOptions); });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(container.current);
+    fit();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [initialized, graph, fitView]);
+  return <div className="flow-preview-container" ref={container} style={{ position: 'absolute', inset: 0 }}><ReactFlow nodes={nodes} onNodesChange={onNodesChange} edges={graph.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    fitView fitViewOptions={fitOptions} minZoom={fitOptions.minZoom} connectionMode={ConnectionMode.Loose} nodesDraggable={false} nodesConnectable={false}
+    elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} /></div>;
 }

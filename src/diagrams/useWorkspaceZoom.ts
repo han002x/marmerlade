@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useReactFlow, useStoreApi, type FitViewOptions, type Viewport } from '@xyflow/react';
 
+export function embeddedFitOptions(workspaceZoom = 1): FitViewOptions {
+  return { minZoom: 0.05 * workspaceZoom, maxZoom: workspaceZoom, padding: 0.18 };
+}
+
 /** Scale an editor's viewport with the workspace without scaling its pointer coordinates. */
 export function useWorkspaceZoom(workspaceZoom?: number) {
   const { getViewport, setViewport } = useReactFlow();

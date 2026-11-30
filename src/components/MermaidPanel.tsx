@@ -10,6 +10,7 @@ import { TreePanel } from './TreePanel';
 import { useDock, type View } from '../dock';
 import { usePageBase } from '../pageBase';
 import { tidyAsPreview } from '../tidy';
+import { growForImport } from '../diagrams/growForImport';
 
 const PagePanel = lazy(() => import('./PagePanel'));
 
@@ -293,12 +294,15 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
     if (isSequence(src)) {
       const initial = useDiagram.getState().sequenceHistory;
       const check = statements(src).length ? diagramSvg(src,activeAppearance()) : validateSequence(src);
-      void check.then(() => {
+      void check.then((svg) => {
         if (!isCurrent() || pendingSource.current !== src || initial !== useDiagram.getState().sequenceHistory || !textareaRef.current?.checkVisibility()) return;
         pasted.current = false;
         if(diagramId)drafts?.delete(diagramId);
         const store=useDiagram.getState();
-        if(diagramId || store.diagrams)store.createDiagram({kind:'sequence',source:src});
+        if(diagramId || store.diagrams) {
+          store.createDiagram({kind:'sequence',source:src});
+          if (typeof svg === 'string') growForImport(useDiagram.getState().activeDiagramId, svg);
+        }
         else {
           store.setSequence(src);
           location.hash = '/diagrams/sequence';
@@ -312,7 +316,13 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
     if (res.ok) {
       pasted.current = false;
       // then match the preview exactly, as part of the same undo step
-      if (imported) void tidyAsPreview(undefined, { undoable: false, fitText: true });
+      if (imported) {
+        const id = useDiagram.getState().activeDiagramId;
+        void tidyAsPreview(undefined, { undoable: false, fitText: true }).then(async () => {
+          const svg = await diagramSvg(src, activeAppearance());
+          growForImport(id, svg);
+        }).catch(() => {});
+      }
       if(diagramId)drafts?.delete(diagramId);
       setErr(null);
       setEdited(false);

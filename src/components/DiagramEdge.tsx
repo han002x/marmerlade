@@ -18,6 +18,15 @@ import { borderPoint, routedPath, type Box } from '../edgePath';
 type Point = { x: number; y: number };
 type NodeBox = Box & { shape?: string };
 
+function sidePoint(box: Box, side: Side): Point {
+  switch (side) {
+    case 'top': return { x: box.x + box.width / 2, y: box.y };
+    case 'bottom': return { x: box.x + box.width / 2, y: box.y + box.height };
+    case 'left': return { x: box.x, y: box.y + box.height / 2 };
+    case 'right': return { x: box.x + box.width, y: box.y + box.height / 2 };
+  }
+}
+
 /** A node's drawn box and shape on the canvas, kept stable while it is unchanged. */
 function useNodeBox(id: string): NodeBox | undefined {
   const key = useStore((s) => {
@@ -47,10 +56,10 @@ function DiagramEdgeInner({
   id,
   source,
   target,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
+  sourceX: handleSourceX,
+  sourceY: handleSourceY,
+  targetX: handleTargetX,
+  targetY: handleTargetY,
   sourcePosition,
   targetPosition,
   label,
@@ -115,6 +124,8 @@ function DiagramEdgeInner({
   const labelAt = data?.labelAt as Point | undefined;
   const sourceBox = useNodeBox(source);
   const targetBox = useNodeBox(target);
+  const { x: sourceX, y: sourceY } = sourceBox ? sidePoint(sourceBox, sourcePosition) : { x: handleSourceX, y: handleSourceY };
+  const { x: targetX, y: targetY } = targetBox ? sidePoint(targetBox, targetPosition) : { x: handleTargetX, y: handleTargetY };
   const routed = useMemo(() => {
     if (!bends || !sourceBox || !targetBox) return null;
     const centre = (b: NodeBox) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });

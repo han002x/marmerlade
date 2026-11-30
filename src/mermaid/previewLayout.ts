@@ -7,14 +7,15 @@
 import { diagramSvg } from './svg';
 import { toMermaid } from './io';
 import { activeAppearance } from '../theme';
-import { nodeSize } from '../layout';
+import { layoutShown, nodeSize } from '../layout';
+import { fontFamilyCss } from '../style';
 import type { Diagram, DiagramEdge, DiagramNode, EdgeRoute, FlowDirection, Side } from '../types';
 
 type Point = { x: number; y: number };
 type Rect = { cx: number; cy: number; width: number; height: number };
 
 /** The nodes and edges laid out as the preview draws them. */
-export async function previewLayout(diagram: Diagram): Promise<{ nodes: DiagramNode[]; edges: DiagramEdge[] }> {
+export async function previewLayout(diagram: Diagram, fitText = false): Promise<{ nodes: DiagramNode[]; edges: DiagramEdge[] }> {
   const direction: FlowDirection = diagram.direction ?? 'TB';
   // the same text and appearance the preview renders, so the SVG is the same one
   const source = toMermaid({ nodes: diagram.nodes, edges: diagram.edges, direction });
@@ -22,18 +23,25 @@ export async function previewLayout(diagram: Diagram): Promise<{ nodes: DiagramN
   const { boxes, paths, labels } = measure(svg);
 
   const groups = new Set(diagram.nodes.flatMap((n) => (n.parentId ? [n.parentId] : [])));
+  let resized = false;
   const nodes = diagram.nodes.map((n) => {
     const box = boxes.get(n.id);
     if (!box || groups.has(n.id)) return n;
     // images and icons keep their own size; everything else takes Mermaid's
     const keep = !!(n.image || n.icon);
-    const size = keep ? nodeSize(n) : { width: Math.round(box.width), height: Math.round(box.height) };
+    const size = keep ? nodeSize(n) : { width: Math.ceil(box.width), height: Math.ceil(box.height) };
+    if (fitText && !keep) {
+      const height = Math.max(size.height, labelHeight(n, size.width));
+      resized ||= height > size.height;
+      size.height = height;
+    }
     return {
       ...n,
       ...(!keep && { size }),
       position: { x: box.cx - size.width / 2, y: box.cy - size.height / 2 },
     };
   });
+  if (resized) return layoutShown(nodes, diagram.edges, direction);
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
   // Mermaid names an edge L_<from>_<to>_<n>, counting repeats of a pair
@@ -63,6 +71,26 @@ export async function previewLayout(diagram: Diagram): Promise<{ nodes: DiagramN
     return { ...edge, route };
   });
   return { nodes, edges };
+}
+
+/** Measure wrapped text with the same CSS used by fixed-size canvas nodes. */
+function labelHeight(node: DiagramNode, width: number): number {
+  const root = document.createElement('div');
+  root.className = `mf-node is-sized mf-shape-${node.shape}`;
+  root.style.cssText = `position:absolute;visibility:hidden;left:-100000px;width:${width}px;height:auto;min-width:0;min-height:0;box-sizing:border-box`;
+  if (node.style?.fontFamily) root.style.fontFamily = fontFamilyCss(node.style.fontFamily);
+  if (node.style?.fontSize != null) root.style.fontSize = `${node.style.fontSize}px`;
+  const body = document.createElement('div');
+  body.className = 'mf-node-body';
+  const label = document.createElement('span');
+  label.className = 'mf-node-label';
+  label.textContent = node.label;
+  body.appendChild(label);
+  root.appendChild(body);
+  (document.querySelector('.react-flow') ?? document.body).appendChild(root);
+  const height = root.offsetHeight;
+  root.remove();
+  return height;
 }
 
 /** Which side of a node a route end leaves or enters by, across the ranks. */

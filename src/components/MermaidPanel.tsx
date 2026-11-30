@@ -312,7 +312,7 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
     if (res.ok) {
       pasted.current = false;
       // then match the preview exactly, as part of the same undo step
-      if (imported) void tidyAsPreview(undefined, { undoable: false });
+      if (imported) void tidyAsPreview(undefined, { undoable: false, fitText: true });
       if(diagramId)drafts?.delete(diagramId);
       setErr(null);
       setEdited(false);

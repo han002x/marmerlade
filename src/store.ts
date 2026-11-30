@@ -44,6 +44,14 @@ function nextNodeId(nodes: DiagramNode[]): string {
   return newNodeId(nodes.map((node) => node.id));
 }
 
+function clearResizedRoutes(edges: DiagramEdge[], resized: (id: string) => boolean): DiagramEdge[] {
+  return edges.map((edge) => {
+    if (!edge.route || (!resized(edge.source) && !resized(edge.target))) return edge;
+    const { route: _route, ...rest } = edge;
+    return rest;
+  });
+}
+
 /**
  * Whether two diagrams are equivalent for live-sync purposes: same nodes
  * (id, label, shape, icon, image, parentId, position) and same edges (source, target,
@@ -992,6 +1000,7 @@ export const useDiagram = create<State>((set, get) => {
       }
       return {
         ...snapshot(),
+        edges: clearResizedRoutes(s.edges, (id) => rects.has(id)),
         nodes: s.nodes.map((node) => {
           const rect = rects.get(node.id);
           const position = positions.get(node.id);
@@ -1014,7 +1023,8 @@ export const useDiagram = create<State>((set, get) => {
       const height = Math.max(size.height ?? 0, node.size?.height ?? 0);
       if (!width || !height) return s;
       if (node.size && width === node.size.width && height === node.size.height) return s;
-      return { nodes: s.nodes.map((n) => (n.id === id ? { ...n, size: { width, height } } : n)) };
+      return { nodes: s.nodes.map((n) => (n.id === id ? { ...n, size: { width, height } } : n)),
+        edges: clearResizedRoutes(s.edges, (end) => end === id) };
     }),
 
   removeNode: (id) =>

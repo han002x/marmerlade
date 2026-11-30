@@ -28,7 +28,6 @@ import {
 import { useDiagram, workspaceDiagram } from '../store';
 import { diagramEntities, uniqueTitle } from '../diagramEntities';
 import type { DiagramEntity } from '../types';
-import { toMermaid } from '../mermaid/io';
 import { diagramSvg } from '../mermaid/svg';
 import { bindSelection } from '../sequence/selection';
 import { applySequenceStyles } from '../sequence/applyStyles';
@@ -52,6 +51,7 @@ import { useHotkeys } from '../useHotkeys';
 import { settleFoldMotion } from '../foldMotion';
 import { WorkspaceTree } from './WorkspaceTree';
 import { DiagramName } from './DiagramName';
+import { FlowPreview } from './FlowPreview';
 import { ToolbarMenu } from './ToolbarMenu';
 import type { EditorSlots, SequenceTarget } from './editorSlots';
 const SequenceEditor = lazy(() => import('../sequence/SequenceEditor'));
@@ -72,16 +72,11 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
   const appearance = activeAppearance(useAppearance());
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
-  const flow = entity.kind === 'flowchart' ? entity : undefined;
   const sequence = entity.kind === 'sequence' ? entity.source : undefined;
-  const source = useMemo(
-    () => sequence ?? toMermaid({ nodes: flow?.nodes ?? [], edges: flow?.edges ?? [], direction: flow?.direction }),
-    [sequence, flow?.nodes, flow?.edges, flow?.direction],
-  );
   useEffect(() => {
-    if (editing) return;
+    if (editing || !sequence) return;
     const abort = new AbortController();
-    void diagramSvg(source, appearance).then(
+    void diagramSvg(sequence, appearance).then(
       (value) => {
         if (!abort.signal.aborted) {
           setSvg(value);
@@ -95,7 +90,7 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
     return () => {
       abort.abort();
     };
-  }, [source, appearance, editing]);
+  }, [sequence, appearance, editing]);
   const preview = useRef<HTMLDivElement>(null);
   // Tag the drawn sequence elements with their source statements so hovering and clicking can find them,
   // then paint their styles. The preview is rebuilt when its editor closes, so this runs again then.
@@ -148,7 +143,9 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
             for (const el of event.currentTarget.querySelectorAll('.is-hovered')) el.classList.remove('is-hovered');
           }}
         >
-          {error ? (
+          {entity.kind === 'flowchart' ? (
+            <FlowPreview entity={entity} />
+          ) : error ? (
             <p role="alert">{error}</p>
           ) : svg ? (
             <div dangerouslySetInnerHTML={{ __html: svg }} />
@@ -178,6 +175,12 @@ function previewNodeAt(frame: Element | null | undefined, x: number, y: number) 
     const id = /-flowchart-(.+)-\d+$/.exec(el.id)?.[1];
     const area = id ? inside(el, 0) : 0;
     if (area) consider(el, area, id);
+  }
+  for (const el of frame?.querySelectorAll('.diagram-preview .react-flow__node[data-id]') ?? []) {
+    const raw = el.getAttribute('data-id');
+    const id = raw?.startsWith('__sheet__') ? raw.slice('__sheet__'.length) : raw;
+    const area = id ? inside(el, 0) : 0;
+    if (area) consider(el, area, id ?? undefined);
   }
   const svg = frame?.querySelector('.diagram-preview svg');
   for (const el of svg?.querySelectorAll('[data-statement],[data-sequence-actor]') ?? []) {

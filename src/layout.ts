@@ -182,7 +182,7 @@ function run(
   g.setDefaultEdgeLabel(() => ({}));
 
   // an unfolded group has no card, only its sheet (cluster)
-  for (const n of nodes) if (!unfolded.has(n.id)) g.setNode(n.id, sizes[n.id] ?? nodeSize(n));
+  for (const n of nodes) if (!unfolded.has(n.id)) g.setNode(n.id, { ...(sizes[n.id] ?? nodeSize(n)) });
   for (const id of open) g.setNode(sheetId(id), {});
   for (const n of nodes) {
     if (open.has(n.id)) {

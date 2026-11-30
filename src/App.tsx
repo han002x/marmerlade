@@ -616,7 +616,8 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     // Tidy's route, while it still fits: the user has not picked sides and
     // neither end has moved since (an end drawn on a sheet is never found)
     const routeOf = (e: DEdge) =>
-      e.route && !e.sourceSide && !e.targetSide && still(e.source, e.route.from) && still(e.target, e.route.to)
+      e.route && !e.sourceSide && !e.targetSide && !previewRects?.has(e.source) && !previewRects?.has(e.target)
+        && still(e.source, e.route.from) && still(e.target, e.route.to)
         ? e.route
         : undefined;
     // while previewing an insertion that splits A → B, draw A → ghost → B as
@@ -705,7 +706,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       });
     }
     return reuse(edgeCache.current, renderedEdges);
-  }, [shown, flow, flowOrdering, edges, nodes, ghostNode, insertion, selectedEdges, rfNodesWithGhost, direction]);
+  }, [shown, flow, flowOrdering, edges, nodes, ghostNode, insertion, selectedEdges, rfNodesWithGhost, direction, previewRects]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {

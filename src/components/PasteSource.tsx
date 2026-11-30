@@ -33,7 +33,7 @@ export function PasteSource() {
       const parsed = parseMermaid(src);
       if (!parsed.ok) return setErr(parsed.error);
       store.createDiagram({ kind: 'flowchart', nodes: [], edges: [] });
-      if (store.syncMermaid(src, { tidy: true }).ok) await tidyAsPreview(undefined, { undoable: false });
+      if (store.syncMermaid(src, { tidy: true }).ok) await tidyAsPreview(undefined, { undoable: false, fitText: true });
     } catch (error) {
       if (latest.current === src) setErr(String(error));
     }

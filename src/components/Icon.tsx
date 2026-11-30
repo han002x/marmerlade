@@ -176,7 +176,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   moon: <path d="M20 13A8 8 0 1 1 11 4a6 6 0 0 0 9 9Z" />,
-  tree: <path d="M4 5h6M4 12h6M4 19h6M14 5h6M14 12h6M14 19h6M7 5v14" />,
+  tree: <path strokeWidth={2} d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13" />,
   code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />,
   pencil: <path d="m16 3 5 5L8 21H3v-5ZM13 6l5 5" />,
   check: <path d="m5 12 4 4L19 6" />,

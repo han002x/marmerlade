@@ -1352,11 +1352,12 @@ function DiagramEditor({ showWelcome, diagramKind, slots }: { showWelcome: boole
           ) : (
             <button
               className="mf-reopen"
-              title="Mermaid  ·  Space"
-              aria-label="Open Mermaid panel"
+              title="Open panel  ·  Space"
+              aria-label="Open right panel"
               onClick={() => setPanelOpen(true)}
             >
-              <Icon name="code" />
+              <Icon name="tree" />
+              <kbd className="mf-tool-key" aria-hidden="true">Space</kbd>
             </button>
           ))}
         </div>

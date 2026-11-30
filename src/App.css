@@ -378,6 +378,7 @@ button.mf-flow-order-badge:hover,
   border-color: var(--mf-accent);
 }
 .mf-panel .mf-tool {
+  position: relative;
   width: 28px;
   height: 28px;
   padding: 0;

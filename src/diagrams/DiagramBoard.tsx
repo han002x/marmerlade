@@ -983,11 +983,12 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
       ) : (
         <button
           className="mf-reopen"
-          aria-label="Open Mermaid panel"
-          title="Mermaid · Space"
+          aria-label="Open right panel"
+          title="Open panel · Space"
           onClick={() => setPanelOpen(true)}
         >
-          <Icon name="code" />
+          <Icon name="tree" />
+          <kbd className="mf-tool-key" aria-hidden="true">Space</kbd>
         </button>
       )}
     </div>

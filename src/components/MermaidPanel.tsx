@@ -145,6 +145,7 @@ export function MermaidPanel({width,onWidthChange,onClose,tree,source,showLinks=
           onClick={onClose}
         >
           <Icon name="close" size={15} />
+          <kbd className="mf-tool-key" aria-hidden="true">Space</kbd>
         </button>
       </div>
 

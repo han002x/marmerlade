@@ -1,3 +1,5 @@
+import { toSvg } from 'html-to-image';
+
 /** Rasterize the paper's SVG filter before nesting it inside the capture SVG. */
 export async function preparePaperTexture(element: HTMLElement): Promise<() => void> {
   const grain = getComputedStyle(element).getPropertyValue('--mf-grain').trim();
@@ -59,5 +61,73 @@ export function prepareSvgStyles(element: HTMLElement): () => void {
       if (original === null) node.removeAttribute('style');
       else node.setAttribute('style', original);
     }
+  };
+}
+
+type MotionTarget = HTMLElement | SVGElement;
+
+/** Freeze geometry and embedded resources once; only repaint animated properties. */
+export async function prepareMotionSnapshot(
+  element: HTMLElement,
+  options: Parameters<typeof toSvg>[1],
+  animations: Animation[],
+  flow: boolean,
+) {
+  const properties = new Map<MotionTarget, Set<string>>();
+  const track = (target: MotionTarget, names: string[]) => {
+    const set = properties.get(target) ?? new Set<string>();
+    names.forEach(name => set.add(name));
+    properties.set(target, set);
+  };
+  for (const animation of animations) {
+    const effect = animation.effect;
+    if (!(effect instanceof KeyframeEffect)) continue;
+    const target = effect.target;
+    if (!(target instanceof HTMLElement || target instanceof SVGElement)) continue;
+    track(target, effect.getKeyframes().flatMap(keyframe => Object.keys(keyframe))
+      .filter(name => !['offset', 'computedOffset', 'easing', 'composite'].includes(name))
+      .map(name => name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())));
+  }
+  if (flow) {
+    for (const target of element.querySelectorAll<MotionTarget>('.mf-flow-node, .mf-flow-trace, .mf-flow-arrow')) {
+      track(target, ['filter', 'stroke-dashoffset', 'opacity']);
+    }
+  }
+  const attribute = 'data-mf-gif-target';
+  const targets = Array.from(properties, ([target, names], index) => ({
+    target, names, id: String(index), original: target.getAttribute(attribute),
+  }));
+  for (const { target, id } of targets) target.setAttribute(attribute, id);
+  const restoreStyles = prepareSvgStyles(element);
+  let svg: string;
+  try {
+    svg = await toSvg(element, options);
+  } finally {
+    restoreStyles();
+    for (const { target, original } of targets) {
+      if (original === null) target.removeAttribute(attribute);
+      else target.setAttribute(attribute, original);
+    }
+  }
+  const document = new DOMParser().parseFromString(decodeURIComponent(svg.slice(svg.indexOf(',') + 1)), 'image/svg+xml');
+  if (document.querySelector('parsererror')) throw new Error('Could not parse the GIF snapshot');
+  const updates = targets.flatMap(({ target, names, id }) => {
+    const clone = document.querySelector<MotionTarget>(`[${attribute}="${id}"]`);
+    return clone ? [{ target, names, clone }] : [];
+  });
+  const serializer = new XMLSerializer();
+  return async (canvas: HTMLCanvasElement, background: string) => {
+    for (const { target, names, clone } of updates) {
+      const style = getComputedStyle(target);
+      for (const name of names) clone.style.setProperty(name, style.getPropertyValue(name));
+    }
+    const image = new Image();
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serializer.serializeToString(document));
+    await image.decode();
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Cannot create the GIF capture canvas');
+    context.fillStyle = background;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
   };
 }

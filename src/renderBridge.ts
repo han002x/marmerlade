@@ -2,10 +2,9 @@ import { validateSequence } from './sequence/model.ts';
 import { useDiagram, workspaceDiagram } from './store.ts';
 import { useDock } from './dock.ts';
 import { readImageFile } from './imageUpload.ts';
-import { captureGif } from './gif.ts';
-import { cycleSeconds, frameCount, fitScale, GIF_PIXEL_BUDGET } from './gifMath.ts';
+import { captureFlowGif } from './gif.ts';
 import { flowCycle, flowSeconds, FLOW_LEAD } from './flow.ts';
-import { seek, usePlayer } from './flowPlayer.ts';
+import { clock, seek, usePlayer } from './flowPlayer.ts';
 import { layoutShown, type Direction } from './layout.ts';
 import { previewLayout } from './mermaid/previewLayout.ts';
 import type { RenderGifOptions, RenderBridge } from './renderContract.ts';
@@ -49,20 +48,21 @@ function createBridge(fit: () => Promise<void>) {
     async gif(options: RenderGifOptions) {
       const element = document.querySelector<HTMLElement>('.react-flow');
       if (!element) throw new Error('GIF export requires the canvas view');
-      const current = workspaceDiagram();
       const player = usePlayer.getState();
       const seconds = flowSeconds(player.steps, player.speed);
-      const duration = cycleSeconds(current, options.flow ? seconds : 0) || 1;
-      if (duration > 30) throw new Error('Animation exceeds the 30 second export limit');
-      const rect = element.getBoundingClientRect();
-      const scale = fitScale(rect.width, options.maxWidth);
-      if (frameCount(duration, options.fps) * rect.width * rect.height * scale * scale > GIF_PIXEL_BUDGET) throw new Error('GIF exceeds the render memory budget. Reduce fps, maxWidth, or animation duration.');
-      const blob = await captureGif(element, {
-        mode: 'realtime',
-        seconds: duration,
-        frame: options.flow ? elapsed => seek(-FLOW_LEAD + (elapsed / seconds) * flowCycle(player.steps)) : undefined,
-      }, options,
-        (frame, total) => { window.__marmerladeProgress = { frame, total }; });
+      const previousTime = clock();
+      if (options.flow) player.pause();
+      let blob: Blob;
+      try {
+        blob = await captureFlowGif(element, options.flow ? seconds : 0,
+          options.flow && seconds ? elapsed => seek(-FLOW_LEAD + (elapsed / seconds) * flowCycle(player.steps)) : undefined,
+          options, (frame, total) => { window.__marmerladeProgress = { frame, total }; });
+      } finally {
+        if (options.flow) {
+          if (player.playing) usePlayer.getState().toggle();
+          seek(previousTime);
+        }
+      }
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let binary = '';
       for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));

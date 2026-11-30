@@ -9,7 +9,8 @@
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import GIF from 'gif.js';
 import workerUrl from 'gif.js/dist/gif.worker.js?url';
-import { preparePaperTexture, prepareSvgStyles } from './gifCapture';
+import { prepareMotionSnapshot, preparePaperTexture, prepareSvgStyles } from './gifCapture';
+import { COLORS } from './appearance';
 import {
   GIF_DEFAULTS,
   cycleSeconds,
@@ -18,15 +19,18 @@ import {
   frameCount,
   frameDelayMs,
   gifFileName,
+  loopAnimationTime,
+  reservePaletteColors,
+  GIF_PIXEL_BUDGET,
 } from './gifMath';
 
 export { GIF_DEFAULTS, cycleSeconds, frameCount, frameDelayMs, fitScale, gifFileName };
 
-// Live CSS animations need time between captures. A staged drawing can seek
-// all of its animations directly to each frame.
-type CaptureTiming =
-  | { mode: 'realtime'; seconds: number; frame?: (elapsed: number) => void }
-  | { mode: 'seek'; seconds: number; frame: (elapsed: number) => void };
+type CaptureTiming = {
+  seconds: number;
+  frame: (elapsed: number) => void;
+  snapshot?: { animations: Animation[]; flow: boolean };
+};
 
 export interface GifOptions {
   fps: number;
@@ -37,8 +41,6 @@ export interface GifOptions {
   /** A fixed palette keeps colors stable, but gif.js searches it for every pixel. */
   sharedPalette: boolean;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Capture the given element's animation to a looping GIF.
@@ -62,14 +64,13 @@ export async function captureGif(
   const outH = exportHeight(outW, { width: srcW, height: srcH });
 
   const seconds = timing.seconds || stillSeconds;
-  const frames = frameCount(seconds, fps);
-  const delay = frameDelayMs(fps);
+  const maxFrames = Math.floor(GIF_PIXEL_BUDGET / (outW * outH));
+  const requestedFrames = timing.seconds ? frameCount(seconds, fps) : 1;
+  const frames = opts.fps === undefined ? Math.min(requestedFrames, maxFrames) : requestedFrames;
+  const delay = frameDelayMs(frames / seconds);
+  if (frames < Math.max(1, Math.floor(seconds)) || frames > maxFrames) throw new Error('GIF exceeds the render memory budget. Reduce fps, size, or animation duration.');
 
-  // React Flow is transparent. Flatten onto the theme's paper color before
-  // encoding, since GIF cannot retain the canvas's alpha channel.
-  const bg =
-    getComputedStyle(element).getPropertyValue('--mf-bg').trim() ||
-    '#ffffff';
+  const bg = getComputedStyle(element).backgroundColor;
 
   const gif = new GIF({
     workers: 2,
@@ -87,41 +88,50 @@ export async function captureGif(
   paletteCanvas.height = 256;
   const paletteContext = sharedPalette ? paletteCanvas.getContext('2d') : null;
   if (paletteContext) {
+    paletteContext.imageSmoothingEnabled = false;
     paletteContext.fillStyle = bg;
     paletteContext.fillRect(0, 0, 256, 256);
   }
   const samples = Math.min(frames, 16);
+  const columns = Math.ceil(Math.sqrt(samples));
+  const tileSize = Math.floor(256 / columns);
 
   await document.fonts.ready;
   const captureOpts = {
     ...captureOptions(srcW, srcH, outW, outH, bg),
-    fontEmbedCSS: timing.mode === 'seek' ? await getFontEmbedCSS(element) : undefined,
+    fontEmbedCSS: await getFontEmbedCSS(element),
   };
   const restoreTexture = await preparePaperTexture(element);
   try {
+    timing.frame(0);
+    const snapshot = timing.snapshot && await prepareMotionSnapshot(element, captureOpts, timing.snapshot.animations, timing.snapshot.flow);
+    const reusable = document.createElement('canvas');
+    reusable.width = outW;
+    reusable.height = outH;
     for (let i = 0; i < frames; i++) {
-      timing.frame?.((i / frames) * seconds);
-      const restoreStyles = prepareSvgStyles(element);
+      timing.frame((i / frames) * seconds);
+      const restoreStyles = snapshot ? () => {} : prepareSvgStyles(element);
       try {
-        const canvas = await toCanvas(element, captureOpts);
+        const canvas = snapshot ? reusable : await toCanvas(element, captureOpts);
+        if (snapshot) await snapshot(canvas, bg);
         gif.addFrame(canvas, { delay, copy: true });
         const sample = Math.floor(i * samples / frames);
         if (paletteContext && i === Math.ceil(sample * frames / samples)) {
-          paletteContext.drawImage(canvas, (sample % 4) * 64, Math.floor(sample / 4) * 64, 64, 64);
+          paletteContext.drawImage(canvas, (sample % columns) * tileSize, Math.floor(sample / columns) * tileSize, tileSize, tileSize);
         }
-        canvas.width = 0;
+        if (!snapshot) canvas.width = 0;
       } finally {
         restoreStyles();
       }
       progress?.(i + 1, frames);
-      if (timing.mode === 'realtime' && i < frames - 1) await sleep((seconds * 1000) / frames);
     }
+    reusable.width = 0;
   } finally {
     restoreTexture();
   }
 
   if (paletteContext) {
-    const paletteEncoder = new GIF({ workers: 1, quality, width: 256, height: 256, workerScript: workerUrl, globalPalette: true });
+    const paletteEncoder = new GIF({ workers: 1, quality: 1, width: 256, height: 256, workerScript: workerUrl, globalPalette: true });
     paletteEncoder.addFrame(paletteCanvas, { copy: true });
     await new Promise<void>((resolve) => {
       paletteEncoder.on('finished', () => resolve());
@@ -129,13 +139,70 @@ export async function captureGif(
     });
     const palette = paletteEncoder.options.globalPalette;
     if (!Array.isArray(palette)) throw new Error('Could not create the GIF color palette');
-    gif.setOption('globalPalette', palette);
+    const theme = getComputedStyle(element);
+    gif.setOption('globalPalette', reservePaletteColors(palette, COLORS.map(color => theme.getPropertyValue(`--mf-${color}`).trim())));
   }
 
   return new Promise((resolve) => {
     gif.on('finished', resolve);
     gif.render();
   });
+}
+
+/** Capture flowchart CSS motion at deterministic times, restoring the live animations afterwards. */
+export async function captureFlowGif(
+  element: HTMLElement,
+  flowSeconds: number,
+  frame: ((elapsed: number) => void) | undefined,
+  opts: Partial<GifOptions> = {},
+  progress?: (frame: number, total: number) => void,
+): Promise<Blob> {
+  await document.fonts.ready;
+  // Finish in-flight layout and selection transitions before taking the snapshot.
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  for (const animation of element.getAnimations({ subtree: true })) {
+    const timing = animation.effect?.getTiming();
+    if (timing && timing.iterations !== Infinity && animation.playState === 'running') animation.finish();
+  }
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  const animations = element.getAnimations({ subtree: true }).flatMap(animation => {
+    const timing = animation.effect?.getTiming();
+    if (!timing || timing.iterations !== Infinity || typeof timing.duration !== 'number' || timing.duration <= 0) return [];
+    const period = timing.duration * (timing.direction?.startsWith('alternate') ? 2 : 1) / 1000;
+    return [{ animation, period, time: animation.currentTime, state: animation.playState }];
+  });
+  const seconds = cycleSeconds(animations.map(item => item.period), flowSeconds);
+  if (seconds > 30) throw new Error('Animation exceeds the 30 second export limit');
+  const flowOpacity = element.style.getPropertyValue('--mf-flow-opacity');
+  const flowOpacityPriority = element.style.getPropertyPriority('--mf-flow-opacity');
+  const captureAttribute = 'data-mf-gif-capture';
+  const originalCaptureAttribute = element.getAttribute(captureAttribute);
+  try {
+    element.setAttribute(captureAttribute, '');
+    for (const { animation } of animations) animation.pause();
+    await Promise.all(animations.map(({ animation }) => animation.ready));
+    return await captureGif(element, {
+      seconds,
+      snapshot: { animations: animations.map(item => item.animation), flow: !!frame },
+      frame: elapsed => {
+        for (const { animation, period } of animations) animation.currentTime = loopAnimationTime(elapsed, seconds, period) * 1000;
+        if (frame && flowSeconds) {
+          const fade = Math.min(0.35, flowSeconds * 0.15);
+          element.style.setProperty('--mf-flow-opacity', String(Math.min(1, (flowSeconds - elapsed) / fade)));
+        }
+        frame?.(elapsed);
+      },
+    }, opts, progress);
+  } finally {
+    if (originalCaptureAttribute === null) element.removeAttribute(captureAttribute);
+    else element.setAttribute(captureAttribute, originalCaptureAttribute);
+    if (flowOpacity) element.style.setProperty('--mf-flow-opacity', flowOpacity, flowOpacityPriority);
+    else element.style.removeProperty('--mf-flow-opacity');
+    for (const { animation, time, state } of animations) {
+      animation.currentTime = time;
+      if (state === 'running') animation.play();
+    }
+  }
 }
 
 
@@ -170,7 +237,7 @@ export async function captureImage(element: HTMLElement, width: number): Promise
   const srcW = Math.round(rect.width);
   const srcH = Math.round(rect.height);
   if (srcW < 2 || srcH < 2) throw new Error('The diagram has no capture area');
-  const bg = getComputedStyle(element).getPropertyValue('--mf-bg').trim() || '#ffffff';
+  const bg = getComputedStyle(element).backgroundColor;
   await document.fonts.ready;
   const restoreTexture = await preparePaperTexture(element);
   const restoreStyles = prepareSvgStyles(element);

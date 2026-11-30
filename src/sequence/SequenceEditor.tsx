@@ -641,7 +641,6 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
       const fps = seconds ? Math.min(GIF_DEFAULTS.fps, Math.floor(maxFrames / seconds)) : 1;
       if (maxFrames < 1 || fps < 1) throw new Error('The GIF is too large. Choose a lower resolution or shorten the animation.');
       await exportGif(picture, {
-        mode: 'seek',
         seconds,
         frame: (elapsed) => {
           for (const animation of animations) animation.currentTime = elapsed * 1000;

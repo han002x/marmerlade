@@ -1133,6 +1133,9 @@ button.mf-flow-order-badge:hover,
   --xy-minimap-mask-background-color: color-mix(in srgb, var(--mf-bg) 70%, transparent);
   --xy-minimap-node-background-color: var(--mf-border);
 }
+.mf-canvas > .react-flow {
+  --xy-background-color: var(--mf-diagram);
+}
 .react-flow__controls,
 .react-flow__minimap {
   border: 1px solid var(--mf-border);
@@ -2258,6 +2261,7 @@ button.mf-flow-order-badge:hover,
   filter: drop-shadow(0 0 3px var(--mf-glow));
 }
 .mf-flow-trace {
+  opacity: var(--mf-flow-opacity, 1);
   stroke-dasharray: 1 2;
   stroke-dashoffset: calc(1 - clamp(0, var(--mf-flow-t, -1) - var(--mf-flow-s), 1));
 }
@@ -2266,14 +2270,17 @@ button.mf-flow-order-badge:hover,
 }
 .mf-flow-arrow {
   stroke-linecap: round;
-  opacity: clamp(0, (var(--mf-flow-t, -1) - var(--mf-flow-s) - 0.85) * 8, 1);
+  opacity: calc(clamp(0, (var(--mf-flow-t, -1) - var(--mf-flow-s) - 0.85) * 8, 1) * var(--mf-flow-opacity, 1));
 }
 .mf-flow-node {
-  --mf-flow-p: clamp(0, var(--mf-flow-t, -1) - var(--mf-flow-at), 1);
+  --mf-flow-p: calc(clamp(0, var(--mf-flow-t, -1) - var(--mf-flow-at), 1) * var(--mf-flow-opacity, 1));
   filter: drop-shadow(
     0 0 calc(var(--mf-flow-p) * 7px)
       color-mix(in srgb, var(--mf-accent) calc(var(--mf-flow-p) * 100%), transparent)
   );
+}
+[data-mf-gif-capture] * {
+  transition: none !important;
 }
 .mf-tool:disabled {
   opacity: 0.4;

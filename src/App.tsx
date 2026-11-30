@@ -47,7 +47,7 @@ import {
   sheets,
   visibleGraph,
 } from './fold';
-import { setFoldSizes, useFoldMotion } from './foldMotion';
+import { setFoldSizes, settleFoldMotion, useFoldMotion } from './foldMotion';
 import { GHOST_SIZE, IMAGE_LABEL_SPACE, nodeSize, sizeFor } from './layout';
 import { DiagramEdge } from './components/DiagramEdge';
 import { JoinPreview } from './components/JoinPreview';
@@ -67,7 +67,8 @@ import { isTyping, useHotkeys } from './useHotkeys';
 import { copyNodes, imagesFromClipboard, nodesFromClipboard, snapshotClipboard } from './clipboard';
 import { importFile, saveForNavigation } from './persist';
 import { tidyAsPreview } from './tidy';
-import { cycleSeconds, exportGif, exportImage } from './gif';
+import { captureFlowGif, download, exportImage } from './gif';
+import { gifFileName } from './gifMath';
 import { FLOW_LEAD, flowCycle, flowSchedule, flowSeconds } from './flow';
 import { clock, seek, usePlayer } from './flowPlayer';
 import { FlowControls } from './components/FlowControls';
@@ -291,16 +292,16 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       }
       return;
     }
-    setSelection([], []);
-    fitView({ padding: 0.2, duration: 0 });
-    // wait a frame for the fit + deselect to paint before capturing
-    await new Promise((r) => window.requestAnimationFrame(() => r(null)));
     try {
+      setSelection([], []);
+      settleFoldMotion();
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      await fitView({ padding: 0.2, duration: 0 });
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (format === 'png') {
         await exportImage(el, exportWidth);
         return;
       }
-      const { nodes: ns, edges: es } = useDiagram.getState();
       // a sequence that is playing or stepped into is recorded as one loop,
       // each frame taken at a fixed clock reading
       const { steps, speed, playing: wasPlaying, lit: wasLit } = usePlayer.getState();
@@ -309,19 +310,16 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       if (recordFlow) usePlayer.getState().pause();
       const loop = recordFlow ? flowSeconds(steps, speed) : 0;
       try {
-        await exportGif(
+        download(await captureFlowGif(
           el,
-          {
-            mode: 'realtime',
-            seconds: cycleSeconds({ nodes: ns, edges: es }, loop),
-            frame: recordFlow ? (t) => seek(-FLOW_LEAD + (((t / loop) % 1) * flowCycle(steps))) : undefined,
-          },
+          loop,
+          recordFlow ? (t) => seek(-FLOW_LEAD + (((t / loop) % 1) * flowCycle(steps))) : undefined,
           { maxWidth: exportWidth, upscale: true },
-        );
+        ), gifFileName());
       } finally {
         if (recordFlow) {
-          seek(was);
           if (wasPlaying) usePlayer.getState().toggle();
+          seek(was);
         }
       }
     } catch (error) {

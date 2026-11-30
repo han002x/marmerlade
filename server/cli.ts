@@ -6,6 +6,8 @@ import { parseArgs } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
 import open from 'open';
 import { changeSchema, parseDiagram } from '../src/workspaceSchema.ts';
@@ -21,6 +23,13 @@ import { isSequence, validateSequence } from '../src/sequence/model.ts';
 import { diagramKindSchema, previewRequestSchema, gifRequestSchema, pptxRequestSchema } from '../src/renderContract.ts';
 import { ICONS } from '../src/icons/catalog.ts';
 
+const table = z.record(z.string(), z.unknown());
+async function readStdin() {
+  let text = '';
+  for await (const chunk of process.stdin) text += String(chunk);
+  return text;
+}
+
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     file: { type: 'string', default: './diagram.marmerlade.json' }, help: { type: 'boolean' }, version: { type: 'boolean' },
@@ -28,7 +37,7 @@ async function main() {
     'no-browser': { type: 'boolean', default: false }, 'with-browser': { type: 'boolean', default: false }, replace: { type: 'boolean', default: false }, open: { type: 'boolean', default: false },
   } });
   if (values.help || values.version) {
-    process.stderr.write(values.version ? `${version}\n` : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory [--host codex|kiro|claude|cursor|antigravity|both] [--file path] [--with-browser] [--replace]\n       marmerlade serve --file path [--open]\nDefault starts MCP over stdio and serves a live canvas on localhost.\n'); return;
+    process.stderr.write(values.version ? `${version}\n` : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory [--host codex|kiro|claude|cursor|antigravity|both] [--file path] [--with-browser] [--replace]\n       marmerlade serve --file path [--open]\n       marmerlade call [tool] [json|-] --file path\nDefault starts MCP over stdio and serves a live canvas on localhost. call without a tool lists the tools.\n'); return;
   }
   if (positionals[0] === 'doctor') {
     const report = await diagnoseEnvironment(values.file);
@@ -41,8 +50,16 @@ async function main() {
     const report = await setupProject({ project: values.project, file: values.file, host, name: values.name, browser: values['with-browser'] && !values['no-browser'], replace: values.replace });
     process.stdout.write(JSON.stringify(report, null, 2) + '\n'); return;
   }
-  if (positionals.length && positionals[0] !== 'serve') throw new Error('Unknown command. Use --help.');
-  const workspace = await openWorkspace(values.file);
+  if (positionals.length && !['serve', 'call'].includes(positionals[0])) throw new Error('Unknown command. Use --help.');
+  // call: one tool over the shell, for agents whose MCP connection is not loaded yet.
+  const call = positionals[0] === 'call' ? { tool: positionals[1], input: positionals[2] === '-' ? await readStdin() : positionals[2] ?? '{}' } : undefined;
+  const callInput = call && table.parse(JSON.parse(call.input));
+  let workspace: Awaited<ReturnType<typeof openWorkspace>>;
+  try { workspace = await openWorkspace(values.file); }
+  catch (error) {
+    if (call && error instanceof Error && 'code' in error && error.code === 'ELOCKED') throw new Error('A running Marmerlade server owns this file. Use its MCP tools, or stop it before using call.');
+    throw error;
+  }
   let http: Awaited<ReturnType<typeof serveWorkspace>>;
   try { http = await serveWorkspace(workspace); } catch (error) { await workspace.close(); throw error; }
   const renderer = createRenderer(workspace, http.url);
@@ -260,6 +277,36 @@ async function main() {
   let closing = false;
   async function close() { if (closing) return; closing = true; await renderer.close(); await server.close(); await http.close(); await workspace.close(); }
   process.once('SIGINT', () => { void close(); }); process.once('SIGTERM', () => { void close(); });
+  if (call) {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'marmerlade-call', version });
+    try {
+      await server.connect(serverSide); await client.connect(clientSide);
+      if (!call.tool) {
+        const { tools } = await client.listTools();
+        process.stdout.write(JSON.stringify(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })), null, 2) + '\n'); return;
+      }
+      // The live canvas ends with this process; a lasting one needs serve.
+      if (call.tool === 'open_workspace') throw new Error(`call exits immediately. Run: marmerlade serve --file ${workspace.file} --open`);
+      const invoke = async (name: string, args: Record<string, unknown>) => {
+        const reply = await client.callTool({ name, arguments: args });
+        const text = z.array(z.object({ type: z.string(), text: z.string().optional() })).parse(reply.content).find(item => item.type === 'text')?.text ?? 'null';
+        let data: unknown;
+        try { data = JSON.parse(text); } catch { data = { error: text }; }
+        return { error: reply.isError === true, data };
+      };
+      let reply = await invoke(call.tool, callInput ?? {});
+      // Render jobs die with the process, so wait for them here.
+      const job = z.object({ jobId: z.string() }).safeParse(reply.data);
+      while (!reply.error && job.success && !['complete', 'failed'].includes(String(table.safeParse(reply.data).data?.status))) {
+        await new Promise(done => setTimeout(done, 500));
+        reply = await invoke('get_render_job', { jobId: job.data.jobId });
+      }
+      process.stdout.write(JSON.stringify(reply.data, null, 2) + '\n');
+      if (reply.error || table.safeParse(reply.data).data?.status === 'failed') process.exitCode = 1;
+    } finally { await client.close(); await close(); }
+    return;
+  }
   if (positionals[0] !== 'serve') {
     process.stdin.once('end', () => { void close(); });
     try { await server.connect(new StdioServerTransport()); } catch (error) { await close(); throw error; }

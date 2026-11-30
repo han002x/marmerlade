@@ -17,16 +17,18 @@ export async function openWorkspace(filename: string) {
   });
   const release = await lockfile.lock(file, { realpath: false });
   let diagram: Diagram;
+  // Saved so separate processes (CLI call) agree on the revision.
+  let revision = 0;
   try {
     const raw: unknown = JSON.parse(await readFile(file, 'utf8'));
     const saved = typeof raw === 'object' && raw !== null && 'diagram' in raw ? raw : null;
     if (saved && 'version' in saved && ![1, 2, 3, 4, 5].includes(Number(saved.version))) throw new Error('Unsupported file version');
     diagram = parseDiagram(saved ? saved.diagram : raw);
+    if (saved && 'revision' in saved && Number.isSafeInteger(saved.revision) && Number(saved.revision) >= 0) revision = Number(saved.revision);
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) { await release(); throw error; }
     diagram = { nodes: [], edges: [], pages: [], decks: [] };
   }
-  let revision = 0;
   let queue = Promise.resolve();
   const listeners = new Set<() => void>();
   const snapshot = () => ({ revision, diagram: structuredClone(diagram) });
@@ -36,7 +38,7 @@ export async function openWorkspace(filename: string) {
       const next = parseDiagram(transform(structuredClone(diagram)));
       const temp = `${file}.${randomUUID()}.tmp`;
       try {
-        await writeFile(temp, JSON.stringify({ version: next.diagrams ? 5 : next.sequence === undefined ? 3 : 4, diagram: next }, null, 2), { flag: 'wx' });
+        await writeFile(temp, JSON.stringify({ version: next.diagrams ? 5 : next.sequence === undefined ? 3 : 4, diagram: next, revision: revision + 1 }, null, 2), { flag: 'wx' });
         await rename(temp, file);
       } finally { await unlink(temp).catch(() => {}); }
       diagram = next;

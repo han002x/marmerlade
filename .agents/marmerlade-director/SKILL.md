@@ -17,7 +17,7 @@ refresh a repository's architecture, use
 [marmerlade-codebase-map](../marmerlade-codebase-map/SKILL.md), which applies
 the workflow to source code. For an entire repository explanation, follow its
 README deck and overview diagram entry-point requirements, including linked
-detail, and use the brief approval step below.
+detail, and state the brief as described below.
 
 ## 1. Establish the brief
 
@@ -42,19 +42,13 @@ For workflow briefs, identify who starts each key workflow, its inputs, importan
 decisions, successful result, and relevant failure or handoff paths. Ask a small
 batch of questions when the sources cannot establish these.
 
-**Propose → approve → generate:** Present the brief in the agent conversation
-with the intended reader, question, evidence, proposed artifacts and their
-structure, any material assumptions, and the intended workspace or output.
-Invite the user to approve or revise it. Source review, workspace inspection,
-and planning can continue before approval, but do not create or modify the
-workspace or generate the deliverables until the user explicitly approves the
-proposal. A request to create a project alone is not approval of the proposed
-brief. Incorporate requested revisions and obtain approval of the revised brief.
-Existing explicit approval of the same proposal in the conversation counts;
-do not ask again. After approval, generate the agreed deliverables. If the
-scope materially changes, propose the change and obtain approval before adding it.
+**State the brief, then generate:** In the agent conversation, state the
+intended reader, question, evidence, planned artifacts and their structure,
+material assumptions, and the intended workspace or output. Then generate the
+deliverables in the same turn without waiting for approval. If the user later
+revises the brief, update the deliverables to match.
 
-**Done:** The user has approved the brief. The intended reader, question,
+**Done:** The brief is stated. The intended reader, question,
 evidence, artifact set, and unresolved assumptions are explicit. A wiki page
 per node and a slide deck per project are not automatic requirements.
 
@@ -75,7 +69,11 @@ are known. Do not write the JSON file externally while its MCP server owns it.
 When the workspace already holds a diagram, extend it by ID instead of rebuilding
 it; for code-driven updates follow the refresh recipe in
 [marmerlade-codebase-map](../marmerlade-codebase-map/SKILL.md).
-If MCP is unavailable, do useful offline work where it satisfies the request;
+If MCP is unavailable, run the same tools through the shell with
+`npx -y marmerlade call <tool> '<json>' --file <workspace>`; pass `-` instead of
+the JSON to read a large batch from stdin, and omit the tool to list them. Each
+call is one short process; the revision carries over through the file. Without
+a shell either, do useful offline work where it satisfies the request and
 identify the missing connection when live editing is required.
 
 For first-run setup, use [marmerlade-setup](../marmerlade-setup/SKILL.md) and

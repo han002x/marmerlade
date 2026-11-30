@@ -117,6 +117,7 @@ export async function setupProject(options: { project: string; file: string; hos
       await rename(temp, item.path);
     }
     return { project, file, hosts, configured: planned.map(item => item.path), runtime: status,
-      nextSteps: ['Reload the selected agent MCP connection and skills.', 'Call get_workspace, discover the host image tool, then use marmerlade-director.', 'Use open_workspace to open the live app in the local browser.'] };
+      skills: Object.fromEntries(skills.map(skill => [skill, hosts.map(host => resolve(project, hostConfig(project, host).skills, skill, 'SKILL.md'))])),
+      nextSteps: ['Reload the selected agent MCP connection and skills.', `Until then, run tools from the shell: npx -y marmerlade@${version} call <tool> '<json>' --file ${file}`, 'Call get_workspace, discover the host image tool, then use marmerlade-director.', 'Use open_workspace to open the live app in the local browser.'] };
   } finally { await release(); }
 }

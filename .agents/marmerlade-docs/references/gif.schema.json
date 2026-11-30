@@ -53,7 +53,14 @@
         "terminal",
         "sepia",
         "classic",
-        "halloween"
+        "halloween",
+        "one-dark",
+        "dracula",
+        "nord",
+        "solarized-dark",
+        "solarized-light",
+        "github-dark",
+        "github-light"
       ]
     },
     "width": {

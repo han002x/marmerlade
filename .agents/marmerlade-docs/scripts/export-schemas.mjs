@@ -7,7 +7,7 @@ const schemas = [
   {
     filename: 'workspace.schema.json',
     id: 'urn:marmerlade:workspace:v5',
-    schema: z.object({ version: z.literal([3, 4, 5]), diagram: diagramSchema }),
+    schema: z.object({ version: z.literal([3, 4, 5]), diagram: diagramSchema, revision: z.number().int().nonnegative().optional() }),
   },
   {
     filename: 'changes.schema.json',

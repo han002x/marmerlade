@@ -43,13 +43,14 @@ to be useful or too detailed to read. Marmerlade lets you have both.
 
 | | |
 | --- | --- |
-| 🪗 **Foldable diagrams** | Nest groups to any depth. Fold a whole level at once, or open one group at a time. |
 | 🧜 **Mermaid editing** | Edit source beside the canvas. Edit flowcharts and sequence diagrams in the same workspace, then export either as Mermaid. |
+| ✒️ **Style it your way** | Let's make mermaid even prettier! |
+| ▶️ **Animated diagrams** | Animate connections in sequence, step through a flow, or export the loop as a GIF. |
+| 🪗 **Foldable diagrams** | Nest groups to any depth. Fold a whole level at once, or open one group at a time. |
 | 📖 **Connected wiki** | Link pages to nodes, share a page across nodes, and follow wikilinks and backlinks. |
 | 🎞️ **Markdown slides** | Write decks with live diagram embeds, speaker notes, and a presenter view. Print to PDF. |
-| ▶️ **Flow playback** | Animate connections in sequence, step through a flow, or export the loop as a GIF. |
 | 🤖 **Live AI canvas** | Let an assistant read and edit your workspace while the browser follows along. |
-| ✒️ **Paper and ink** | Hand-drawn shapes, icons, and images, with paper, dark, blueprint, and other styles. |
+
 
 ## Try it now
 
@@ -92,47 +93,50 @@ assistant can create diagrams, write wiki pages, and build slides while you watc
 the canvas update in your browser. Everything stays on your machine and saves to
 a JSON file in your project.
 
-**1. Install the CLI** (requires Node.js 22.12 or newer):
+You need Node.js 22.12 or newer. Open your project in your coding agent and
+paste this prompt as is:
 
-```bash
-npm install -g marmerlade
-```
+> Set up Marmerlade for yourself: run `npx -y marmerlade@latest setup --with-browser --file architecture.marmerlade.json --host <you>`,
+> where `<you>` is `kiro`, `claude`, `codex`, `cursor`, or `antigravity`,
+> whichever agent you are. Then read the `marmerlade-codebase-map` SKILL.md
+> path that setup prints, and follow it to map this repository. Use the
+> Marmerlade MCP tools if they're connected; otherwise run the same tools with
+> `npx -y marmerlade@latest call`. Finish by serving the workspace, opening the
+> README deck, and giving me the URL.
 
-**2. Run setup in your project.** Pick your assistant:
+Setup registers the MCP server for that agent, installs the Marmerlade skills
+into the agent's skills folder, installs Chromium for previews and exports, and
+checks the connection. It backs up any existing configuration before changing
+it. Until your agent reloads its MCP servers, `marmerlade call` runs the same
+tools from the shell, so one prompt is enough.
 
-| Assistant | `--host` value |
-| --- | --- |
-| Claude Code | `claude` |
-| Codex | `codex` |
-| Cursor | `cursor` |
-| Kiro | `kiro` |
-| Antigravity | `antigravity` |
+| Agent | `--host` value | MCP config | Skills folder |
+| --- | --- | --- | --- |
+| Kiro | `kiro` | `.kiro/settings/mcp.json` | `.kiro/skills` |
+| Claude Code | `claude` | `.mcp.json` | `.claude/skills` |
+| Codex | `codex` | `.codex/config.toml` | `.agents/skills` |
+| Cursor | `cursor` | `.cursor/mcp.json` | `.cursor/skills` |
+| Antigravity | `antigravity` | `~/.gemini/antigravity/mcp_config.json` | `.agent/skills` |
 
-```bash
-cd /path/to/your/project
-marmerlade setup --project . --host claude --file architecture.marmerlade.json
-```
+An agent not in the table can still follow the prompt if it runs shell commands.
+Have it use `--host claude` to get a copy of the skills, then register the MCP
+server with [manual configuration](docs/mcp.md#connect-an-assistant).
 
-Setup registers the MCP server, installs the Marmerlade skills, installs Chromium
-for previews and exports, and checks the connection. It backs up any existing
-configuration before changing it.
+The agent reads the code, builds a foldable diagram with wiki pages and a
+README deck, and opens it in your browser. Changes save to
+`architecture.marmerlade.json`, so you can commit them with your code. After the
+next restart, the MCP tools and skills load directly, and you can ask for more:
 
-**3. Restart your assistant** (or reload its MCP servers), then ask:
-
-> Use marmerlade-director to explain this project's architecture. Create a
-> diagram with foldable groups, attach wiki pages to the main components,
-> and open the live canvas.
-
-The canvas opens in your browser and fills in as your assistant works. Changes
-save to `architecture.marmerlade.json`, so you can commit them with your code.
+> Use marmerlade-director to add a slide deck about the request flow.
 
 <details>
 <summary><strong>Troubleshooting and other setups</strong></summary>
 
 - **Something isn't connecting?** From your project directory, run
-  `marmerlade doctor --file architecture.marmerlade.json`.
-- **Updating:** run `npm install -g marmerlade@latest`, then restart your
-  assistant's MCP connection.
+  `npx -y marmerlade@latest doctor --file architecture.marmerlade.json`.
+- **Updating:** run the setup command from the prompt again with `--replace`,
+  then restart your assistant's MCP connection. Setup pins the version it
+  installed, so it treats a newer release as a different server.
 - **Other MCP clients**, such as Claude Desktop: see
   [manual configuration](docs/mcp.md#connect-an-assistant).
 - **Running from a source checkout:** see [build from source](docs/mcp.md#build-from-source)

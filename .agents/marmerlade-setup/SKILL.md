@@ -42,6 +42,17 @@ newer, npm, and Playwright Chromium for native previews, image import, layout,
 and GIF rendering. The package includes the built web app and four skills.
 No local image model, GPU runtime, Python, or FFmpeg is required.
 
+With npm available, no install is needed. `--host` defaults to the agents
+already configured in the project, or Kiro when none is found:
+
+```bash
+npx -y marmerlade@latest setup --project /absolute/project --host kiro --file architecture.marmerlade.json
+```
+
+From npx, setup writes an `npx -y marmerlade@<version>` launcher, so the config
+survives npx cache cleanup. Add `--with-browser` to install Chromium now;
+otherwise the first preview or export downloads it.
+
 With the npm package installed (`npm install -g marmerlade`):
 
 ```bash
@@ -73,9 +84,9 @@ user-local Node 22 runtime only when needed and verifies its archive against
 the official Node.js SHA-256 manifest. Source bootstrap runs npm ci and build.
 Do not assume a public npm release exists merely from the package name.
 
-Setup installs Chromium when needed, copies skills into `.agents/skills` for
-Codex and `.kiro/skills` for Kiro, and merges project-scoped MCP configuration.
-It uses absolute runtime, CLI, and workspace paths. Existing configurations are
+Setup installs Chromium when `--with-browser` is given, copies skills into each host's skills folder, and merges project-scoped MCP configuration.
+It uses absolute workspace paths, and absolute runtime and CLI paths unless it
+ran from npx. Existing configurations are
 backed up before modification. Different existing entries or skill instructions
 cause a specific conflict; select another `--name` or use `--replace` only when
 the user's requested replacement covers that entry. Do not silently overwrite
@@ -88,7 +99,9 @@ still separate checks.
 ## 3. Connect and diagnose
 
 Reload the selected agent's MCP connection and skills using the host's available
-controls. If only the user can reload that host, give the exact next step.
+controls. If only the user can reload that host, give the exact next step, and
+keep working in the meantime through `npx -y marmerlade call <tool> '<json>'
+--file <workspace>`, which runs the same tools from the shell.
 Call `get_workspace` and `diagnose_environment` after reconnecting.
 
 If MCP cannot start, run the same checks outside MCP:

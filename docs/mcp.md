@@ -39,15 +39,18 @@ kiro). Config and skills go to:
 | cursor | `.cursor/mcp.json` | `.cursor/skills` |
 | antigravity | `~/.gemini/antigravity/mcp_config.json` (user-level) | `.agent/skills` |
 
-Setup installs Chromium if missing, copies
+Setup copies
 skills to the host's project discovery directory, merges MCP
 configuration, and verifies a real child MCP connection. It preserves unrelated
 settings and creates a backup before changing an existing config. Repeating it
 with the same options leaves configuration unchanged. Conflicting existing
-entries require another `--name` or explicit `--replace`. `--no-browser` skips
-browser installation and still requires an available working Chromium.
+entries require another `--name` or explicit `--replace`. `--with-browser`
+installs Chromium during setup; otherwise the first preview or export downloads it.
+`--host` defaults to the hosts already configured in the project, or Kiro.
 
-Reload MCP and skills in the selected host after setup. Call `get_workspace` and
+Reload MCP and skills in the selected host after setup. Until then, the agent
+can run any tool from the shell with `marmerlade call <tool> '<json>' --file <workspace>`.
+Call `get_workspace` and
 `diagnose_environment`. Hosted image generation belongs to the host agent: reuse
 its existing tool, save images inside the project, and import them with
 `import_image`. Setup neither supplies an image provider nor handles its keys.

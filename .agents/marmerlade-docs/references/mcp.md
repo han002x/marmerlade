@@ -4,6 +4,12 @@ Discover the installed Marmerlade tool names; the client may prefix these names
 with its server namespace. The current server exposes thirteen tools, two
 resources, and two prompts. Validate calls against that server's registered input schemas.
 
+Before the MCP connection is loaded, `marmerlade call <tool> '<json>' --file <workspace>`
+runs one tool from the shell and prints its JSON result (`-` reads the JSON from
+stdin; no tool lists them). The revision is saved in the file, so it carries
+between calls. Render jobs finish before `call` exits. `call` refuses
+`open_workspace` and a file another server already owns.
+
 ## Tools
 
 | Tool | Input | Result or effect |

@@ -9,9 +9,9 @@ Turn a repository into an overview that folds into detail. Use
 [marmerlade-director](../marmerlade-director/SKILL.md) for briefs, slides, and
 packaging, and [marmerlade-docs](../marmerlade-docs/SKILL.md) for entity fields
 and formats. For an entire-repository explanation, inspect the repository and
-propose a connected workspace without requiring the user to prescribe each
-artifact. Obtain approval of the brief through the director's propose, approve,
-generate step before creating the workspace. Treat the agent as a presenter
+plan a connected workspace without requiring the user to prescribe each
+artifact. State the brief through the director's brief step, then create the
+workspace without waiting for approval. Treat the agent as a presenter
 guiding a reader, not as a file inventory generator.
 
 ## Repository walkthrough entry point
@@ -45,8 +45,12 @@ director's wiki step for folder editing and verification.
 Discover the registered Marmerlade MCP tools, inspect the workspace and guide,
 then build and verify the connected artifacts using the workflow below and the
 director's presentation and verification steps. Preserve unrelated workspace
-content. If MCP is unavailable, report the limitation and provide an offline
-workspace only when that satisfies the request; do not claim live delivery.
+content. If MCP tools are not connected yet (for example, setup ran in this
+session), use `npx -y marmerlade call <tool> '<json>' --file <workspace>` for
+every tool, as described in the director. `call open_workspace` is refused
+because the process exits; use the serve handoff below. With neither MCP nor a
+shell, report the limitation and provide an offline workspace only when that
+satisfies the request; do not claim live delivery.
 
 ## Open the finished walkthrough
 

@@ -2432,7 +2432,7 @@ button.mf-flow-order-badge:hover,
 .mf-welcome-note kbd {
   margin-left: 8px;
   padding: 0 6px;
-  font: 12px/18px var(--mf-mono);
+  font: 22px/22px var(--mf-mono);
   color: var(--mf-muted);
   border: 1px solid var(--mf-border);
   border-radius: 4px;

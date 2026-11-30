@@ -211,8 +211,8 @@ export function Welcome({ onDone, onAddDiagram, onPasteMermaid }: {
         Add a diagram, play, export
       </p>
       <p className="mf-welcome-note is-right" style={{ right: vw - right.x, top: right.y }} aria-hidden="true">
-        Mermaid, tree, pages, slides
-        <kbd>Space</kbd>
+        Inspector panel, mermaid, styling
+        <kbd>␣</kbd>
       </p>
     </div>
   );

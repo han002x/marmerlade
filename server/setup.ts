@@ -1,18 +1,17 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import lockfile from 'proper-lockfile';
 import { parse, stringify } from 'smol-toml';
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { diagnoseEnvironment, playwrightCli } from './environment.ts';
+import { diagnoseEnvironment, installChromium } from './environment.ts';
+import { version } from './version.ts';
 
-const run = promisify(execFile);
 const table = z.record(z.string(), z.unknown());
 const skills = ['marmerlade-director', 'marmerlade-codebase-map', 'marmerlade-docs', 'marmerlade-setup'];
 
@@ -20,19 +19,33 @@ export const hostNames = ['codex', 'kiro', 'claude', 'cursor', 'antigravity'] as
 export type Host = typeof hostNames[number];
 // Antigravity only reads MCP servers from a user-level file; the others are project-scoped.
 const hostConfig = (project: string, host: Host) => ({
-  codex: { config: resolve(project, '.codex/config.toml'), key: 'mcp_servers', skills: '.agents/skills' },
-  kiro: { config: resolve(project, '.kiro/settings/mcp.json'), key: 'mcpServers', skills: '.kiro/skills' },
-  claude: { config: resolve(project, '.mcp.json'), key: 'mcpServers', skills: '.claude/skills' },
-  cursor: { config: resolve(project, '.cursor/mcp.json'), key: 'mcpServers', skills: '.cursor/skills' },
-  antigravity: { config: resolve(homedir(), '.gemini/antigravity/mcp_config.json'), key: 'mcpServers', skills: '.agent/skills' },
+  codex: { config: resolve(project, '.codex/config.toml'), key: 'mcp_servers', skills: '.agents/skills', markers: ['.codex'] },
+  kiro: { config: resolve(project, '.kiro/settings/mcp.json'), key: 'mcpServers', skills: '.kiro/skills', markers: ['.kiro'] },
+  claude: { config: resolve(project, '.mcp.json'), key: 'mcpServers', skills: '.claude/skills', markers: ['.claude', '.mcp.json'] },
+  cursor: { config: resolve(project, '.cursor/mcp.json'), key: 'mcpServers', skills: '.cursor/skills', markers: ['.cursor'] },
+  // User-level config: never picked by auto-detection.
+  antigravity: { config: resolve(homedir(), '.gemini/antigravity/mcp_config.json'), key: 'mcpServers', skills: '.agent/skills', markers: [] },
 })[host];
+
+// Hosts already configured in this project; Kiro when none is found.
+export const detectHosts = (project: string): Host[] => {
+  const found = hostNames.filter(host => hostConfig(project, host).markers.some(marker => existsSync(resolve(project, marker))));
+  return found.length ? found : ['kiro'];
+};
+
+// npx runs from a throwaway cache, so configs written from it must call npx again.
+export const launcher = (cli: string, file: string) => {
+  if (!cli.split(/[\\/]/).includes('_npx')) return { command: process.execPath, args: [cli, '--file', file] };
+  const npx = ['npx', '-y', `marmerlade@${version}`, '--file', file];
+  return process.platform === 'win32' ? { command: 'cmd', args: ['/c', ...npx] } : { command: npx[0], args: npx.slice(1) };
+};
 
 async function existing(path: string) {
   try { return await readFile(path, 'utf8'); }
   catch (error) { if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return ''; throw error; }
 }
 
-export async function setupProject(options: { project: string; file: string; host: Host | 'both'; name: string; browser: boolean; replace: boolean }) {
+export async function setupProject(options: { project: string; file: string; host: Host | 'both' | 'auto'; name: string; browser: boolean; replace: boolean }) {
   const project = resolve(options.project);
   const file = resolve(project, options.file);
   await mkdir(project, { recursive: true });
@@ -40,9 +53,10 @@ export async function setupProject(options: { project: string; file: string; hos
   try {
     await mkdir(dirname(file), { recursive: true });
     const cli = fileURLToPath(import.meta.url);
-    const command = process.execPath;
-    const args = [cli, '--file', file];
-    const hosts = options.host === 'both' ? ['codex', 'kiro'] as Host[] : [options.host];
+    // Verify with this exact install; write the config with a launcher that outlives it.
+    const verify = { command: process.execPath, args: [cli, '--file', file] };
+    const { command, args } = launcher(cli, file);
+    const hosts = options.host === 'auto' ? detectHosts(project) : options.host === 'both' ? ['codex', 'kiro'] as Host[] : [options.host];
     const planned: Array<{ path: string; content: string; original: string }> = [];
     for (const host of hosts) {
       const { config: path, key } = hostConfig(project, host);
@@ -62,12 +76,12 @@ export async function setupProject(options: { project: string; file: string; hos
     }
     if (options.browser) {
       const status = await diagnoseEnvironment(file);
-      if (status.checks.find(check => check.name === 'chromium')?.status !== 'ready') {
-        await run(process.execPath, [playwrightCli(), 'install', 'chromium'], { timeout: 300_000, maxBuffer: 4 * 1024 * 1024 });
-      }
+      if (status.checks.find(check => check.name === 'chromium')?.status !== 'ready') await installChromium();
     }
-    const status = await diagnoseEnvironment(file);
-    if (!status.ready) throw new Error(`Setup prerequisites failed: ${JSON.stringify(status.checks.filter(check => check.status !== 'ready'))}`);
+    // Without --with-browser, Chromium is fetched on the first render instead.
+    const status = await diagnoseEnvironment(file, { probe: options.browser });
+    const blocking = status.checks.filter(check => check.status !== 'ready' && (options.browser || check.name !== 'chromium'));
+    if (blocking.length) throw new Error(`Setup prerequisites failed: ${JSON.stringify(blocking)}`);
     for (const host of hosts) for (const skill of skills) {
       const destination = resolve(project, hostConfig(project, host).skills, skill);
       const source = new URL(`./skills/${skill}/`, import.meta.url);
@@ -76,8 +90,8 @@ export async function setupProject(options: { project: string; file: string; hos
       if (current && current !== provided && !options.replace) throw new Error(`Existing skill differs: ${destination}. Use --replace only to replace that installed copy.`);
     }
     // Verify the installed server before writing client configuration.
-    const client = new Client({ name: 'marmerlade-setup', version: '0.1.0' });
-    const transport = new StdioClientTransport({ command, args, cwd: project, stderr: 'pipe' });
+    const client = new Client({ name: 'marmerlade-setup', version });
+    const transport = new StdioClientTransport({ ...verify, cwd: project, stderr: 'pipe' });
     let stderr = '';
     transport.stderr?.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-4000); });
     try {

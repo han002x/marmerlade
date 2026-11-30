@@ -16,6 +16,7 @@ import { layout } from '../src/layout.ts';
 import { createRenderer } from './renderer.ts';
 import { diagnoseEnvironment } from './environment.ts';
 import { hostNames, setupProject } from './setup.ts';
+import { version } from './version.ts';
 import { isSequence, validateSequence } from '../src/sequence/model.ts';
 import { diagramKindSchema, previewRequestSchema, gifRequestSchema, pptxRequestSchema } from '../src/renderContract.ts';
 import { ICONS } from '../src/icons/catalog.ts';
@@ -23,11 +24,11 @@ import { ICONS } from '../src/icons/catalog.ts';
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     file: { type: 'string', default: './diagram.marmerlade.json' }, help: { type: 'boolean' }, version: { type: 'boolean' },
-    project: { type: 'string', default: '.' }, host: { type: 'string', default: 'both' }, name: { type: 'string', default: 'marmerlade' },
-    'no-browser': { type: 'boolean', default: false }, replace: { type: 'boolean', default: false }, open: { type: 'boolean', default: false },
+    project: { type: 'string', default: '.' }, host: { type: 'string', default: 'auto' }, name: { type: 'string', default: 'marmerlade' },
+    'no-browser': { type: 'boolean', default: false }, 'with-browser': { type: 'boolean', default: false }, replace: { type: 'boolean', default: false }, open: { type: 'boolean', default: false },
   } });
   if (values.help || values.version) {
-    process.stderr.write(values.version ? '0.1.0\n' : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory --host codex|kiro|claude|cursor|antigravity|both [--file path] [--no-browser] [--replace]\n       marmerlade serve --file path [--open]\nDefault starts MCP over stdio and serves a live canvas on localhost.\n'); return;
+    process.stderr.write(values.version ? `${version}\n` : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory [--host codex|kiro|claude|cursor|antigravity|both] [--file path] [--with-browser] [--replace]\n       marmerlade serve --file path [--open]\nDefault starts MCP over stdio and serves a live canvas on localhost.\n'); return;
   }
   if (positionals[0] === 'doctor') {
     const report = await diagnoseEnvironment(values.file);
@@ -36,8 +37,8 @@ async function main() {
     return;
   }
   if (positionals[0] === 'setup') {
-    const host = z.enum([...hostNames, 'both']).parse(values.host);
-    const report = await setupProject({ project: values.project, file: values.file, host, name: values.name, browser: !values['no-browser'], replace: values.replace });
+    const host = z.enum([...hostNames, 'both', 'auto']).parse(values.host);
+    const report = await setupProject({ project: values.project, file: values.file, host, name: values.name, browser: values['with-browser'] && !values['no-browser'], replace: values.replace });
     process.stdout.write(JSON.stringify(report, null, 2) + '\n'); return;
   }
   if (positionals.length && positionals[0] !== 'serve') throw new Error('Unknown command. Use --help.');
@@ -45,7 +46,7 @@ async function main() {
   let http: Awaited<ReturnType<typeof serveWorkspace>>;
   try { http = await serveWorkspace(workspace); } catch (error) { await workspace.close(); throw error; }
   const renderer = createRenderer(workspace, http.url);
-  const server = new McpServer({ name: 'marmerlade', version: '0.1.0' });
+  const server = new McpServer({ name: 'marmerlade', version });
   const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }] });
   const tool = (fn: () => unknown | Promise<unknown>) => Promise.resolve().then(fn).then(result).catch((error: unknown) => ({ ...result({ error: error instanceof Error ? error.message : String(error) }), isError: true }));
   server.registerTool('get_workspace', { description: 'Read the diagram, wiki pages, slide decks, current revision, file and live canvas URL.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } }, () => tool(() => ({ ...workspace.snapshot(), file: workspace.file, url: http.url })));

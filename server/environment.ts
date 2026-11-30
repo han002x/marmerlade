@@ -3,11 +3,15 @@ import { constants } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import lockfile from 'proper-lockfile';
 import { parseDiagram } from '../src/workspaceSchema.ts';
 
 export const playwrightCli = () => resolve(dirname(createRequire(import.meta.url).resolve('playwright/package.json')), 'cli.js');
+
+export const installChromium = () => promisify(execFile)(process.execPath, [playwrightCli(), 'install', 'chromium'], { timeout: 300_000, maxBuffer: 4 * 1024 * 1024 });
 
 export async function diagnoseEnvironment(file: string, options: { probe?: boolean; ownsWorkspace?: boolean } = {}) {
   const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);

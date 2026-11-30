@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { renderOptionsSchema, type RenderOptions, type RenderGifOptions } from '../src/renderContract.ts';
 import type { Diagram } from '../src/types.ts';
 import type { Workspace } from './workspace.ts';
+import { installChromium } from './environment.ts';
 import { Conflict } from './workspace.ts';
 
 type Snapshot = ReturnType<Workspace['snapshot']>;
@@ -41,7 +42,12 @@ export function createRenderer(workspace: Workspace, url: string) {
   let pending = 0;
   let closed = false;
   const jobs = new Map<string, RenderJob>();
-  const launch = () => browser ??= chromium.launch({ headless: true }).catch(error => {
+  // Chromium is downloaded on first use so setup stays fast.
+  const launch = () => browser ??= chromium.launch({ headless: true }).catch(async error => {
+    if (!/Executable doesn't exist/i.test(error instanceof Error ? error.message : String(error))) throw error;
+    await installChromium();
+    return chromium.launch({ headless: true });
+  }).catch(error => {
     browser = undefined;
     throw new Error(`Cannot launch Chromium. Run marmerlade setup or marmerlade doctor. ${error instanceof Error ? error.message : String(error)}`);
   });

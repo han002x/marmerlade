@@ -38,10 +38,7 @@ Choose one command:
 The command updates `package.json` and `package-lock.json`. It does not create a
 commit or Git tag.
 
-Also update the hardcoded version strings to the same version:
-
-- [server/cli.ts](../server/cli.ts): the `--version` output and MCP server version.
-- [server/setup.ts](../server/setup.ts): the setup MCP client version.
+The CLI reads its version from `package.json`, so no other file needs editing.
 
 For the first publication of `0.1.0`, skip the version bump and use
 `marmerlade-0.1.0.tgz` in the remaining commands.

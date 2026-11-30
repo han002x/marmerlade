@@ -138,6 +138,11 @@
   color: var(--mf-muted);
   pointer-events: none;
 }
+.mf-space-key {
+  font-size: 22px;
+  bottom: 1px;
+  right: 5px;
+}
 
 /* ---- floating selection bar (above 2+ selected nodes) ------------------ */
 .mf-selbar {

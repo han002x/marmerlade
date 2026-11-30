@@ -1357,7 +1357,7 @@ function DiagramEditor({ showWelcome, diagramKind, slots }: { showWelcome: boole
               onClick={() => setPanelOpen(true)}
             >
               <Icon name="tree" />
-              <kbd className="mf-tool-key" aria-hidden="true">Space</kbd>
+              <kbd className="mf-tool-key mf-space-key" aria-hidden="true">␣</kbd>
             </button>
           ))}
         </div>

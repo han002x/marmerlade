@@ -14,6 +14,7 @@
   <p>
     <a href="#try-it-now">Try it</a> ·
     <a href="#let-your-ai-assistant-draw-it">Use with AI</a> ·
+    <a href="docs/prompts.md">Prompt library</a> ·
     <a href="docs/usage.md">User guide</a> ·
     <a href="docs/mcp.md">MCP setup</a> ·
     <a href="#contributing">Contribute</a>
@@ -94,15 +95,8 @@ the canvas update in your browser. Everything stays on your machine and saves to
 a JSON file in your project.
 
 You need Node.js 22.12 or newer. Open your project in your coding agent and
-paste this prompt as is:
-
-> Set up Marmerlade for yourself: run `npx -y marmerlade@latest setup --with-browser --file architecture.marmerlade.json --host <you>`,
-> where `<you>` is `kiro`, `claude`, `codex`, `cursor`, or `antigravity`,
-> whichever agent you are. Then read the `marmerlade-codebase-map` SKILL.md
-> path that setup prints, and follow it to map this repository. Use the
-> Marmerlade MCP tools if they're connected; otherwise run the same tools with
-> `npx -y marmerlade@latest call`. Finish by serving the workspace, opening the
-> README deck, and giving me the URL.
+paste the [codebase mapping prompt](docs/prompts.md#map-a-codebase), or choose
+another use case from the [prompt library](docs/prompts.md).
 
 Setup registers the MCP server for that agent, installs the Marmerlade skills
 into the agent's skills folder, installs Chromium for previews and exports, and
@@ -125,9 +119,10 @@ server with [manual configuration](docs/mcp.md#connect-an-assistant).
 The agent reads the code, builds a foldable diagram with wiki pages and a
 README deck, and opens it in your browser. Changes save to
 `architecture.marmerlade.json`, so you can commit them with your code. After the
-next restart, the MCP tools and skills load directly, and you can ask for more:
-
-> Use marmerlade-director to add a slide deck about the request flow.
+next restart, the MCP tools and skills load directly. Try
+[tracing a request flow](docs/prompts.md#trace-an-api-request-or-user-journey),
+[planning a feature](docs/prompts.md#plan-a-feature), or
+[creating a stakeholder briefing](docs/prompts.md#create-a-stakeholder-briefing).
 
 <details>
 <summary><strong>Troubleshooting and other setups</strong></summary>
@@ -166,6 +161,7 @@ opens [Mermaid sequence diagrams](docs/usage.md#sequence-diagrams) as entities a
 | --- | --- |
 | [User guide](docs/usage.md) | Canvas controls, folding, wiki, slides, appearance, and keyboard shortcuts. |
 | [MCP and live canvas](docs/mcp.md) | Assistant setup, the tool reference, workspace files, and recovery. |
+| [Prompt library](docs/prompts.md) | Prompts for using Marmerlade with coding agents. |
 | [Data model](ONTOLOGY.md) | Entities, relationships, Mermaid mapping, and document syntax. |
 | [Development](docs/development.md) | Building from source, checks, source layout, and packaging. |
 | [Design principles](DESIGN.md) | The UI and architecture principles behind the project. |

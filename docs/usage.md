@@ -37,7 +37,7 @@ canvas and Mermaid source. **Copy** exports the source for other renderers.
 
 ## Auto-layout (dagre)
 
-`L` / `⇧L` tidy the diagram top-down or left-right. Only visible nodes are
+`L` / `K` tidy the diagram top-down or left-right (`⇧L` also tidies left-right). Only visible nodes are
 laid out, so tidying with a group folded re-flows the rest around its card.
 Mermaid imports are tidied automatically.
 
@@ -148,9 +148,9 @@ references; use `.marmerlade.json` to include page content.
 
 ## Slides
 
-Press `K` with a node selected or click its **Open slides** button to see the
+Press `⇧K` with a flowchart node selected, `K` with a sequence participant selected, or click its **Open slides** button to see the
 node's linked decks in the side panel's **Slides** tab. Choose **New deck** to
-create one. With nothing selected, press `K` to list every deck.
+create one. With nothing selected, press `⇧K` in a flowchart or `K` in a sequence diagram to list every deck.
 The tab shows the deck as slides or as its Markdown, and
 its menu switches between a node's decks: **New deck**, **Link existing
 deck**, **Unlink**, **Make default**. ↗ opens the deck in the slides window,
@@ -249,14 +249,15 @@ survive reloads. Reset Custom from any preset to start again.
 | `R` / `Y` | Open the icon / shape picker (flowchart; type to filter, `Enter` picks the first) |
 | `T` | Add an image: paste a URL, upload a file, or take it from the clipboard (flowchart) |
 | `L` | Tidy top-down |
-| `⇧L` | Tidy left-right |
+| `K` / `⇧L` | Tidy left-right (flowchart) |
 | `⇧T` (flowchart) / `T` (sequence) | Open app appearance |
 | `Space` | Toggle Mermaid panel |
 | `⇧W` (flowchart) / `W` (sequence) | Open the selected node's or sequence participant's default wiki page in the side panel |
-| `K` | Open the selected node's or sequence participant's default slide deck in the side panel (all decks when nothing is selected) |
+| `⇧K` (flowchart) / `K` (sequence) | Open the selected node's or sequence participant's default slide deck in the side panel (all decks when nothing is selected) |
 | `⇧E` | Page tab: switch between Edit and Read (flowchart) |
 | `F` | Fold / unfold the selected group (or the sheet a selected node sits on) |
-| `G` | Group selected nodes, or ungroup a selected group or all of its children. A group with a label, links, connections, or styling remains as a node. |
+| `G` | Fold all groups, or unfold all when every group is folded |
+| `Ctrl/⌘G` | Group selected nodes, or ungroup a selected group or all of its children. A group with a label, links, connections, or styling remains as a node. |
 | `[` / `]` | Fold / unfold one level |
 | `P` | Play / pause the flow |
 | `,` / `.` | Step the flow back / forward |

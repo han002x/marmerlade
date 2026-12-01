@@ -905,6 +905,19 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     [fold, unfold, fitView],
   );
 
+  const groupIds = useMemo(() => new Set(nodes.flatMap((node) => node.parentId ? [node.parentId] : [])), [nodes]);
+  const allGroupsFolded = groupIds.size > 0 && nodes.filter((node) => groupIds.has(node.id)).every((node) => node.collapsed);
+  const toggleAllGroups = useCallback(() => {
+    settleFoldMotion();
+    const all = useDiagram.getState().nodes;
+    const ids = new Set(all.flatMap((node) => node.parentId ? [node.parentId] : []));
+    const groups = all.filter((node) => ids.has(node.id));
+    if (!groups.length) return;
+    if (groups.every((node) => node.collapsed)) unfold(groups.map((node) => node.id));
+    else fold(groups.map((node) => node.id));
+    window.setTimeout(() => fitView({ padding: 0.2, duration: 400 }), 280);
+  }, [fold, unfold, fitView]);
+
   // Shift+W: drill down into the selected node's page
   const openSelectedPage = useCallback(() => {
     const id = useDiagram.getState().selectedNodeIds[0];
@@ -973,22 +986,23 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         { key: 'y', run: () => (setImageOpen(false), setIconsOpen(false), setPickerOpen((v) => !v)) },
         { key: 'l', run: () => tidy('TB') },
         { key: 'l', shift: true, run: () => tidy('LR') },
+        { key: 'k', run: () => tidy('LR') },
         { key: 't', shift: true, run: openAppearancePanel },
         { key: 'f', run: foldSelection },
         { key: 'w', shift: true, run: openSelectedPage },
-        { key: 'k', run: openSelectedDeck },
+        { key: 'k', shift: true, run: openSelectedDeck },
         { key: 'e', shift: true, run: toggleMode },
         { key: '[', run: () => foldLevel('fold') },
         { key: ']', run: () => foldLevel('unfold') },
         { key: ' ', run: onTogglePanel },
         { key: 'z', meta: true, run: undo },
         { key: 'g', meta: true, run: groupSelection },
-        { key: 'g', run: groupSelection },
+        { key: 'g', run: toggleAllGroups },
         { key: 'escape', run: cancelPending },
         { key: 'backspace', run: deleteSelected },
         { key: 'delete', run: deleteSelected },
       ],
-      [arm, tidy, onTogglePanel, deleteSelected, undo, cancelPending, foldSelection, foldLevel, groupSelection, openSelectedPage, openSelectedDeck, toggleMode],
+      [arm, tidy, onTogglePanel, deleteSelected, undo, cancelPending, foldSelection, foldLevel, groupSelection, toggleAllGroups, openSelectedPage, openSelectedDeck, toggleMode],
     ),
   );
 
@@ -1069,6 +1083,12 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         <div className="mf-group-btns">
           <ToolButton label="Tidy down" hotkey="L" onClick={() => tidy('TB')}>
             <Icon name="layout-arrow-down" />
+          </ToolButton>
+          <ToolButton label="Tidy left to right" hotkey="K" onClick={() => tidy('LR')}>
+            <Icon name="layout-arrow-right" />
+          </ToolButton>
+          <ToolButton label={allGroupsFolded ? 'Unfold all groups' : 'Fold all groups'} hotkey="G" disabled={!groupIds.size} onClick={toggleAllGroups}>
+            <Icon name="fold-all" />
           </ToolButton>
           <FlowControls sig={flow.sig} steps={flow.steps} order={{ available: flowOrderAvailable, editing: flowOrdering,
             begin: () => setFlowDraft(new Map()), apply: applyFlowOrder, cancel: cancelFlowOrder }} />
@@ -1236,12 +1256,12 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
             }}><Icon name="play" size={14} /><span>{linkedDeck.title || 'Untitled deck'}</span></button>}
             {groupAction && <button
               className={`mf-selbar-btn${groupAction === 'ungroup' ? ' mf-selbar-btn-compact' : ''}`}
-              title={`${groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}  ·  G`}
+              title={`${groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}  ·  Ctrl/⌘G`}
               onClick={groupSelection}
             >
               <Icon name="group" size={groupAction === 'ungroup' ? 12 : undefined} />
               <span>{groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}</span>
-              <kbd className="mf-tool-key" aria-hidden="true">G</kbd>
+              <kbd className="mf-tool-key" aria-hidden="true">Ctrl/⌘G</kbd>
             </button>}
           </div>
         </NodeToolbar>

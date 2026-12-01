@@ -224,7 +224,7 @@ import as one edge per node pair and export one per line; `-->`, `---`,
 canvas holds its last good state.
 
 **Tidy follows the preview.** A diagram that is not open is drawn by Mermaid
-from this text. Tidy (paste, `L`, `Shift+L`, MCP `layout_diagram`) renders the
+from this text. Tidy (paste, `L`, `K`, `Shift+L`, MCP `layout_diagram`) renders the
 same SVG (`src/mermaid/previewLayout.ts`) and takes its node centres and sizes,
 edge paths (`route`) and label spots, so the opened diagram matches its preview.
 Moving a node afterwards departs from the preview until the next Tidy.

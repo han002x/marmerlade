@@ -16,6 +16,7 @@ export type IconName =
   | 'diamond'
   | 'circle'
   | 'layout-arrow-down'
+  | 'layout-arrow-right'
   | 'tidy-right'
   | 'sun'
   | 'palette'
@@ -33,6 +34,7 @@ export type IconName =
   | 'trash'
   | 'copy'
   | 'group'
+  | 'fold-all'
   | 'more'
   | 'shapes'
   | 'icon-library'
@@ -147,6 +149,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M18 3v18m3-3-3 3-3-3" />
     </>
   ),
+  'layout-arrow-right': (
+    <>
+      <rect width="7" height="7" x="3" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="3" rx="1" />
+      <path d="M3 18h18m-3 3 3-3-3-3" />
+    </>
+  ),
   'tidy-right': (
     <>
       <path d="M4 12h16" />
@@ -213,6 +222,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 2.5" />
       <rect x="7" y="7" width="6" height="4" rx="1" />
       <rect x="11" y="13" width="6" height="4" rx="1" />
+    </>
+  ),
+  'fold-all': (
+    <>
+      <rect x="5" y="8" width="14" height="8" rx="1" />
+      <path d="M12 2v4m-3-2 3 3 3-3M12 22v-4m-3 2 3-3 3 3" />
     </>
   ),
   // arrow pointer

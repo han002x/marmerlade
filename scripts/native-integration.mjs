@@ -70,7 +70,7 @@ try {
     assert(existsSync(browser.fix.args[0]));
     return true;
   });
-  const setupArgs = [cli, 'setup', '--project', project, '--host', 'both', '--file', file, '--no-browser'];
+  const setupArgs = [cli, 'setup', '--project', project, '--agent', 'both', '--file', file, '--no-browser'];
   const first = JSON.parse((await run(process.execPath, setupArgs)).stdout);
   assert.equal(first.runtime.ready, true);
   const configured = await readFile(codex, 'utf8');
@@ -82,7 +82,7 @@ try {
   assert.equal(await readFile(codex, 'utf8'), configured);
   assert((await readFile(codex + '.marmerlade-backup', 'utf8')).includes('other-server'));
   const skillNames = ['marmerlade-director', 'marmerlade-codebase-map', 'marmerlade-docs', 'marmerlade-setup'];
-  for (const host of ['claude', 'cursor']) await run(process.execPath, [cli, 'setup', '--project', project, '--host', host, '--file', file, '--no-browser']);
+  for (const host of ['claude', 'cursor']) await run(process.execPath, [cli, 'setup', '--project', project, '--agent', host, '--file', file, '--no-browser']);
   for (const host of ['.agents/skills', '.kiro/skills', '.claude/skills', '.cursor/skills']) for (const name of skillNames) assert((await readFile(join(project, host, name, 'SKILL.md'), 'utf8')).startsWith('---'));
   await assert.rejects(run(process.execPath, [...setupArgs, '--file', join(project, 'different.json')]), /already has a different/);
   assert.equal(await readFile(codex, 'utf8'), configured);

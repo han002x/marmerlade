@@ -74,7 +74,7 @@ checks the connection. It backs up any existing configuration before changing
 it. Until your agent reloads its MCP servers, `marmerlade call` runs the same
 tools from the shell, so one prompt is enough.
 
-| Agent | `--host` value | MCP config | Skills folder |
+| Agent | `--agent` value | MCP config | Skills folder |
 | --- | --- | --- | --- |
 | Kiro | `kiro` | `.kiro/settings/mcp.json` | `.kiro/skills` |
 | Claude Code | `claude` | `.mcp.json` | `.claude/skills` |
@@ -83,7 +83,7 @@ tools from the shell, so one prompt is enough.
 | Antigravity | `antigravity` | `~/.gemini/antigravity/mcp_config.json` | `.agent/skills` |
 
 An agent not in the table can still follow the prompt if it runs shell commands.
-Have it use `--host claude` to get a copy of the skills, then register the MCP
+Have it use `--agent claude` to get a copy of the skills, then register the MCP
 server with [manual configuration](docs/mcp.md#connect-an-assistant).
 
 The agent reads the code, builds a foldable diagram with wiki pages and a

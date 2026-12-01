@@ -42,11 +42,11 @@ newer, npm, and Playwright Chromium for native previews, image import, layout,
 and GIF rendering. The package includes the built web app and four skills.
 No local image model, GPU runtime, Python, or FFmpeg is required.
 
-With npm available, no install is needed. `--host` defaults to the agents
+With npm available, no install is needed. `--agent` defaults to the agents
 already configured in the project, or Kiro when none is found:
 
 ```bash
-npx -y marmerlade@latest setup --project /absolute/project --host kiro --file docs.mermerlade.json
+npx -y marmerlade@latest setup --project /absolute/project --agent kiro --file docs.mermerlade.json
 ```
 
 From npx, setup writes an `npx -y marmerlade@<version>` launcher, so the config
@@ -56,20 +56,20 @@ otherwise the first preview or export downloads it.
 With the npm package installed (`npm install -g marmerlade`):
 
 ```bash
-marmerlade setup --project /absolute/project --host claude --file docs.mermerlade.json
+marmerlade setup --project /absolute/project --agent claude --file docs.mermerlade.json
 ```
 
 From a built source checkout:
 
 ```bash
-node /absolute/path/to/marmerlade/dist/cli.js setup --project /absolute/project --host kiro --file docs.mermerlade.json
+node /absolute/path/to/marmerlade/dist/cli.js setup --project /absolute/project --agent kiro --file docs.mermerlade.json
 ```
 
 If Node or the built package is missing, use the supplied bootstrap script.
 POSIX from a source checkout:
 
 ```bash
-bash /absolute/path/to/marmerlade/scripts/bootstrap.sh --project /absolute/project --host codex --file docs.mermerlade.json
+bash /absolute/path/to/marmerlade/scripts/bootstrap.sh --project /absolute/project --agent codex --file docs.mermerlade.json
 ```
 
 Windows PowerShell from a source checkout:

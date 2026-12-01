@@ -25,7 +25,7 @@ command in a terminal alone does not register it with an assistant.
 The package includes director, codebase-map, docs, and setup skills. Configure a project with:
 
 ```bash
-node dist/cli.js setup --project /absolute/project --host both --file docs.mermerlade.json
+node dist/cli.js setup --project /absolute/project --agent both --file docs.mermerlade.json
 ```
 
 Choose `codex`, `kiro`, `claude`, `cursor`, `antigravity`, or `both` (codex and
@@ -46,7 +46,7 @@ settings and creates a backup before changing an existing config. Repeating it
 with the same options leaves configuration unchanged. Conflicting existing
 entries require another `--name` or explicit `--replace`. `--with-browser`
 installs Chromium during setup; otherwise the first preview or export downloads it.
-`--host` defaults to the hosts already configured in the project, or Kiro.
+`--agent` defaults to the hosts already configured in the project, or Kiro.
 
 Reload MCP and skills in the selected host after setup. Until then, the agent
 can run any tool from the shell with `marmerlade call <tool> '<json>' --file <workspace>`.
@@ -58,7 +58,7 @@ its existing tool, save images inside the project, and import them with
 If Node.js or the package has not been installed, source checkouts include:
 
 ```bash
-bash scripts/bootstrap.sh --project /absolute/project --host codex
+bash scripts/bootstrap.sh --project /absolute/project --agent codex
 ```
 
 Windows PowerShell:

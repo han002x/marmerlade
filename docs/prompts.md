@@ -12,7 +12,7 @@ below directly. Otherwise, prepend the following setup prompt to your chosen
 use case. The codebase mapping prompt already includes its own setup instructions.
 You need Node.js 22.12 or newer.
 
-> Set up Marmerlade for yourself using `npx -y marmerlade@latest setup --with-browser --file <workspace>.marmerlade.json --host <you>`.
+> Set up Marmerlade for yourself using `npx -y marmerlade@latest setup --with-browser --file <workspace>.marmerlade.json --agent <you>`.
 > Choose your own host (`kiro`, `claude`, `codex`, `cursor`, or `antigravity`) and a workspace filename appropriate to my project. Reuse my intended workspace if it already exists.
 > Read the installed `marmerlade-director` and `marmerlade-docs` skills at the paths setup prints. Follow the skill relevant to my task.
 > Use MCP tools when connected, or `npx -y marmerlade@latest call <tool> '<json>' --file <workspace>.marmerlade.json` until the connection is available.
@@ -24,7 +24,7 @@ You need Node.js 22.12 or newer.
 
 Open your project in your coding agent and paste this prompt:
 
-> If Marmerlade is not already connected to my architecture workspace, set it up for yourself: run `npx -y marmerlade@latest setup --with-browser --file docs.mermerlade.json --host <you>`,
+> If Marmerlade is not already connected to my architecture workspace, set it up for yourself: run `npx -y marmerlade@latest setup --with-browser --file docs.mermerlade.json --agent <you>`,
 > where `<you>` is `kiro`, `claude`, `codex`, `cursor`, or `antigravity`,
 > whichever agent you are. Then read the `marmerlade-codebase-map` SKILL.md
 > installed by setup, and follow it to map this repository. Use the

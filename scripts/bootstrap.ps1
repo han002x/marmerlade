@@ -46,7 +46,7 @@ if ($Package) {
   if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
   $marmerladeCli = Join-Path $marmerladeSource 'dist/cli.js'
 }
-$marmerladeArguments = @($marmerladeCli, 'setup', '--project', $Project, '--host', $AgentHost, '--file', $WorkspaceFile, '--name', $ServerName)
+$marmerladeArguments = @($marmerladeCli, 'setup', '--project', $Project, '--agent', $AgentHost, '--file', $WorkspaceFile, '--name', $ServerName)
 if ($NoBrowser) { $marmerladeArguments += '--no-browser' }
 if ($Replace) { $marmerladeArguments += '--replace' }
 & node @marmerladeArguments

@@ -33,11 +33,11 @@ async function readStdin() {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     file: { type: 'string', default: './diagram.marmerlade.json' }, help: { type: 'boolean' }, version: { type: 'boolean' },
-    project: { type: 'string', default: '.' }, host: { type: 'string', default: 'auto' }, name: { type: 'string', default: 'marmerlade' },
+    project: { type: 'string', default: '.' }, agent: { type: 'string', default: 'auto' }, name: { type: 'string', default: 'marmerlade' },
     'no-browser': { type: 'boolean', default: false }, 'with-browser': { type: 'boolean', default: false }, replace: { type: 'boolean', default: false }, open: { type: 'boolean', default: false },
   } });
   if (values.help || values.version) {
-    process.stderr.write(values.version ? `${version}\n` : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory [--host codex|kiro|claude|cursor|antigravity|both] [--file path] [--with-browser] [--replace]\n       marmerlade serve --file path [--open]\n       marmerlade call [tool] [json|-] --file path\nDefault starts MCP over stdio and serves a live canvas on localhost. call without a tool lists the tools.\n'); return;
+    process.stderr.write(values.version ? `${version}\n` : 'Usage: marmerlade [--file ./diagram.marmerlade.json]\n       marmerlade doctor [--file path]\n       marmerlade setup --project directory [--agent codex|kiro|claude|cursor|antigravity|both] [--file path] [--with-browser] [--replace]\n       marmerlade serve --file path [--open]\n       marmerlade call [tool] [json|-] --file path\nDefault starts MCP over stdio and serves a live canvas on localhost. call without a tool lists the tools.\n'); return;
   }
   if (positionals[0] === 'doctor') {
     const report = await diagnoseEnvironment(values.file);
@@ -46,7 +46,7 @@ async function main() {
     return;
   }
   if (positionals[0] === 'setup') {
-    const host = z.enum([...hostNames, 'both', 'auto']).parse(values.host);
+    const host = z.enum([...hostNames, 'both', 'auto']).parse(values.agent);
     const report = await setupProject({ project: values.project, file: values.file, host, name: values.name, browser: values['with-browser'] && !values['no-browser'], replace: values.replace });
     process.stdout.write(JSON.stringify(report, null, 2) + '\n'); return;
   }

@@ -204,10 +204,12 @@ as the arguments.
 - `export_gif` queues native canvas animation from the selected revision. It takes
   the same canvas render options plus `fps`, `maxWidth`, and `flow`. Poll
   `get_render_job` with its `jobId` for progress, a completed file, or an error.
-- `export_pptx` queues a PowerPoint file of the flowchart from the selected
-  revision: one slide of editable shapes and connectors in the chosen fold state.
-  It takes the canvas render options and is polled like `export_gif`. Sequence
-  diagrams are not supported.
+- `export_pptx` and `export_pdf` queue PowerPoint and PDF files from the
+  selected revision. Use `view: "canvas"` with optional diagram `id` (or
+  `diagramKind`), `view: "wiki"` with page `id`, or `view: "slides"` with
+  deck `id`. PowerPoint flowcharts remain editable; sequences, paginated wiki
+  pages, and full decks are static pictures, with deck speaker notes preserved.
+  PDF contains static rendered pages. Poll `get_render_job` as for GIF.
 - `marmerlade://guide` describes the model and Markdown syntax;
   `marmerlade://example` contains a complete linked example.
 - Prompts `map_codebase` (`path`, optional `focus`) and `refresh_diagram` (optional

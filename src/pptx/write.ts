@@ -52,3 +52,27 @@ export async function writePptx(scene: Scene, title = 'Marmerlade diagram'): Pro
   }
   return (await pptx.write({ outputType: 'uint8array' })) as Uint8Array;
 }
+
+/** Document pages are pictures, so Markdown, embeds and positioned objects retain their appearance. */
+export async function writePictureDeck(pages: import('../export/types').PicturePage[], title: string): Promise<Uint8Array<ArrayBuffer>> {
+  const first = pages[0];
+  if (!first) throw new Error('Nothing to export');
+  const { default: PptxGenJS } = await import('pptxgenjs');
+  const deck = new PptxGenJS();
+  const width = 13.333;
+  const height = width * first.height / first.width;
+  deck.defineLayout({ name: 'Document', width, height });
+  deck.layout = 'Document';
+  deck.title = title;
+  deck.company = 'Marmerlade';
+  for (const page of pages) {
+    const slide = deck.addSlide();
+    const scale = Math.min(width / page.width, height / page.height);
+    const w = page.width * scale, h = page.height * scale;
+    slide.addImage({ data: page.data, x: (width - w) / 2, y: (height - h) / 2, w, h });
+    if (page.notes?.length) slide.addNotes(page.notes.join("\n"));
+  }
+  const bytes = await deck.write({ outputType: 'uint8array' });
+  if (!(bytes instanceof Uint8Array)) throw new Error('Could not write PowerPoint');
+  return new Uint8Array(bytes);
+}

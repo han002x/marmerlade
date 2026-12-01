@@ -118,8 +118,9 @@ next restart, the MCP tools and skills load directly. Try
 | `.marmerlade.json` | Everything: diagrams, styling, positions, fold state, wiki pages, and slide decks. |
 | Mermaid | Diagram structure and page and deck references. |
 | Slide Markdown | A standalone deck with diagrams converted to Mermaid fences, ready for Slidev. Marp needs a Mermaid plugin. |
-| PDF / GIF | Print a presentation to PDF, or export flow playback as an animated GIF. |
-| PowerPoint | One slide of editable shapes and connectors, in the current fold state. |
+| PDF | Download a diagram, paginated wiki page, or complete slide deck as a PDF. |
+| GIF | Export flow playback as an animated GIF. |
+| PowerPoint | Editable flowchart shapes and connectors, sequence diagram pictures, paginated wiki pages, or full decks with speaker notes. |
 
 Mermaid import supports a [flowchart subset](docs/usage.md#mermaid-support),
 including subgraphs, classic shapes, labeled edges, and icon metadata. It also

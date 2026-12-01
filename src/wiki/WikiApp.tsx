@@ -1,3 +1,4 @@
+import { useDocumentExport } from '../export/useDocumentExport';
 import { useEffect, useState } from 'react';
 import { retitleField } from '../retitle';
 import { useDiagram } from '../store';
@@ -16,6 +17,7 @@ import NodeLinks from './NodeLinks';
 import './wiki.css';
 
 export default function WikiApp({ pageId, nodeId }: { pageId: string | null; nodeId?: string }) {
+  const documentExport = useDocumentExport();
   const nodes = useDiagram((s) => s.nodes);
   const pages = useDiagram((s) => s.pages);
   const folders = useDiagram((s) => s.wikiFolders);
@@ -88,12 +90,15 @@ export default function WikiApp({ pageId, nodeId }: { pageId: string | null; nod
           {page && <>
             <ModeSwitch value={page.body} mode={mode} onMode={setMode} />
             <Menu className="wk-icon" align="end" label="Page actions" button={<Icon name="more" size={16} />}>
+              <button role="menuitem" disabled={documentExport.busy !== null} onClick={() => void documentExport.run('pdf', { kind: 'wiki', title: page.title, body: page.body, nodeId: node?.id })}>Export PDF</button>
+              <button role="menuitem" disabled={documentExport.busy !== null} onClick={() => void documentExport.run('pptx', { kind: 'wiki', title: page.title, body: page.body, nodeId: node?.id })}>Export PowerPoint</button>
               {node && <button role="menuitem" onClick={() => openNode(node.id)}>Show on canvas</button>}
               <button role="menuitem" className="danger" onClick={remove}>Delete page</button>
             </Menu>
           </>}
         </div>
       </header>
+      {(documentExport.busy || documentExport.error) && <div className="wk-export-status" role="status">{documentExport.error || `Exporting ${documentExport.busy?.toUpperCase()}…`}</div>}
       <ResizableSidebar id="wiki-sidebar">
         <div className="wk-library-views" role="group" aria-label="Sidebar view">
           <button className="wk-btn" aria-label="Pages" title="Pages" aria-pressed={sidebar === 'pages'} onClick={() => setSidebar('pages')}><Icon name="page" size={16} /><span>Pages</span></button>

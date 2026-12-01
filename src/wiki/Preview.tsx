@@ -64,7 +64,7 @@ export default function Preview({
         source = pick?.kind === 'entity' && pick.entity.kind === 'sequence' ? pick.entity.source
           : sub?.nodes.length ? toMermaid(sub) : '';
       }
-      const key = `${JSON.stringify(appearance)}\u0000${source}`;
+      const key = JSON.stringify([appearance, source]);
       if (host.dataset.shown === key) return;
       const show = (svg?: string) => {
         if (render.signal.aborted) return;

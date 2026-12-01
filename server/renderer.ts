@@ -4,6 +4,8 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from '
 import { randomUUID } from 'node:crypto';
 import { renderOptionsSchema, type RenderOptions, type RenderGifOptions } from '../src/renderContract.ts';
 import type { Diagram } from '../src/types.ts';
+import { diagramEntities, projectDiagrams } from '../src/diagramEntities.ts';
+import type { DocumentFormat } from '../src/export/types.ts';
 import type { Workspace } from './workspace.ts';
 import { installChromium } from './environment.ts';
 import { Conflict } from './workspace.ts';
@@ -32,8 +34,14 @@ export async function projectImage(file: string, input: string) {
 }
 
 function renderDiagram(diagram: Diagram, options: RenderOptions): Diagram {
-  if (options.fold === 'current') return diagram;
-  return { ...diagram, nodes: diagram.nodes.map(node => ({ ...node, collapsed: options.fold === 'collapsed' })) };
+  const fold = (nodes: Diagram['nodes']) => options.fold === 'current' ? nodes : nodes.map(node => ({ ...node, collapsed: options.fold === 'collapsed' }));
+  if (!diagram.diagrams && !(options.view === 'canvas' && options.id)) return { ...diagram, nodes: fold(diagram.nodes) };
+  const entities = diagramEntities(diagram).map(entity => entity.kind === 'flowchart' ? { ...entity, nodes: fold(entity.nodes) } : entity);
+  const entity = options.view === 'canvas'
+    ? entities.find(item => item.id === options.id)
+    : options.nodeId && entities.find(item => item.kind === 'flowchart' && item.nodes.some(node => node.id === options.nodeId));
+  if (options.view === 'canvas' && options.id && !entity) throw new Error('Diagram not found');
+  return projectDiagrams(diagram, entity ? [entity, ...entities.filter(item => item.id !== entity.id)] : entities);
 }
 
 export function createRenderer(workspace: Workspace, url: string) {
@@ -59,19 +67,21 @@ export function createRenderer(workspace: Workspace, url: string) {
     queue = result.then(() => { pending--; }, () => { pending--; });
     return result;
   };
-  async function pageFor(snapshot: Snapshot, options: RenderOptions, timeout = 45_000) {
+  async function pageFor(snapshot: Snapshot, options: RenderOptions, timeout = 45_000, forExport = false) {
     if (options.view === 'wiki' && !snapshot.diagram.pages?.some(page => page.id === options.id)) throw new Error('Wiki page not found');
     if (options.view === 'slides' && !snapshot.diagram.decks?.some(deck => deck.id === options.id)) throw new Error('Slide deck not found');
-    if (options.nodeId && !snapshot.diagram.nodes.some(node => node.id === options.nodeId)) throw new Error('Context node not found');
+    const rendered = renderDiagram(snapshot.diagram, options);
+    if (options.nodeId && !rendered.nodes.some(node => node.id === options.nodeId)) throw new Error('Context node not found');
     const context = await (await launch()).newContext({ viewport: { width: options.width, height: options.height }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
     const deadline = setTimeout(() => { void context.close({ reason: 'Native rendering exceeded its time limit. Reduce the project or image size and retry.' }).catch(() => {}); }, timeout);
     const close = async () => { clearTimeout(deadline); await context.close(); };
     try {
-      await context.addInitScript(({ diagram, appearance }) => {
+      await context.addInitScript(({ diagram, appearance, forExport }) => {
         window.__marmerladeRender = true;
+        window.__marmerladeExport = forExport;
         localStorage.setItem('marmerlade.diagram', JSON.stringify({ version: diagram.diagrams ? 5 : diagram.sequence === undefined ? 3 : 4, diagram }));
         localStorage.setItem('marmerlade.appearance', JSON.stringify({ selected: appearance, custom: null }));
-      }, { diagram: renderDiagram(snapshot.diagram, options), appearance: options.appearance });
+      }, { diagram: rendered, appearance: options.appearance, forExport });
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
       const errors: string[] = [];
@@ -79,20 +89,20 @@ export function createRenderer(workspace: Workspace, url: string) {
       const target = options.view === 'canvas' ? (options.diagramKind === 'sequence' ? 'diagrams/sequence' : '') : `${options.view}/${encodeURIComponent(options.id ?? '')}`;
       const query = new URLSearchParams();
       if (options.nodeId) query.set('node', options.nodeId);
-      if (options.view === 'slides') query.set('slide', String(options.slide));
+      if (options.view === 'slides' && !forExport) query.set('slide', String(options.slide));
       await page.goto(`${url}/#/${target}${query.size ? `?${query}` : ''}`, { waitUntil: 'load' });
       if (options.view === 'canvas' && options.diagramKind === 'sequence') {
-        if (!snapshot.diagram.sequence) throw new Error('No sequence diagram in this workspace');
+        if (!rendered.sequence) throw new Error('No sequence diagram in this workspace');
         await page.locator('.sq-image svg, .sq-empty').waitFor({ state: 'visible' });
       } else if (options.view === 'canvas') {
         await page.waitForFunction(() => !!window.marmerladeRenderer && document.querySelector('.react-flow__viewport'));
         await page.evaluate(async () => { if (window.marmerladeRenderer) await window.marmerladeRenderer.fit(); });
-        await page.addStyleTag({ content: '.mf-toolbar,.mf-style-panel,.mf-reopen,.react-flow__controls,.react-flow__minimap {display:none!important}' });
+        if (!forExport) await page.addStyleTag({ content: '.mf-toolbar,.mf-style-panel,.mf-reopen,.react-flow__controls,.react-flow__minimap {display:none!important}' });
       } else {
         await page.locator(options.view === 'wiki' ? '.wk-document' : '.sl-slide').first().waitFor({ state: 'visible' });
         if (options.view === 'wiki') await page.getByRole('tab', { name: 'Read', exact: true }).click();
-        if (snapshot.diagram.sequence) await page.waitForFunction(() =>
-          Array.from(document.querySelectorAll('.embed[data-sequence]')).every(el => el.hasAttribute('data-shown')));
+        if (!forExport) await page.waitForFunction(() =>
+          Array.from(document.querySelectorAll('.embed:is([data-embed],[data-sequence],[data-mermaid])')).every(el => el.hasAttribute('data-shown')));
       }
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -237,24 +247,40 @@ export function createRenderer(workspace: Workspace, url: string) {
       void work.catch(error => jobs.set(id, { ...base, status: 'failed', error: error instanceof Error ? error.message : String(error) }));
       return { jobId: id, revision: value.revision, status: 'queued' };
     },
-    exportPptx(revision: number, options: RenderOptions) {
-      if (options.diagramKind === 'sequence') throw new Error('PowerPoint export requires a flowchart');
-      if (options.view !== 'canvas') throw new Error('PowerPoint export supports the canvas view');
+    exportDocument(revision: number, options: RenderOptions, format: DocumentFormat) {
       const value = snapshot(revision);
-      if (!value.diagram.nodes.length) throw new Error('Add diagram nodes before exporting PowerPoint');
+      if (options.view === 'canvas') {
+        const entities = diagramEntities(value.diagram);
+        const entity = options.id ? entities.find(item => item.id === options.id) : entities.find(item => item.kind === options.diagramKind);
+        if (!entity) throw new Error('Diagram not found');
+        if (entity.kind === 'flowchart' && !entity.nodes.length) throw new Error('Add diagram nodes before exporting');
+        options = { ...options, diagramKind: entity.kind };
+      } else if (options.view === 'wiki' && !value.diagram.pages?.some(page => page.id === options.id)) {
+        throw new Error('Wiki page not found');
+      } else if (options.view === 'slides' && !value.diagram.decks?.some(deck => deck.id === options.id)) {
+        throw new Error('Slide deck not found');
+      }
       const id = randomUUID();
       const base = { id, revision: value.revision, createdAt: new Date().toISOString() };
       for (const [key, job] of jobs) if (jobs.size > 100 && (job.status === 'complete' || job.status === 'failed')) jobs.delete(key);
       const work = exclusive(async () => {
         jobs.set(id, { ...base, status: 'running', progress: 0 });
-        const session = await pageFor(value, options, 90_000);
+        const session = await pageFor(value, options, 240_000, true);
         try {
-          const encoded = await session.page.evaluate(() => {
-            if (!window.marmerladeRenderer) throw new Error('Renderer not ready');
-            return window.marmerladeRenderer.pptx();
+          const { page } = session;
+          const menu = options.view === 'canvas' ? 'Export' : options.view === 'wiki' ? 'Page actions' : 'Deck actions';
+          await page.getByRole('button', { name: menu, exact: true }).click();
+          const label = format === 'pdf' ? 'Export PDF' : 'Export PowerPoint';
+          const item = page.getByRole(options.view === 'canvas' ? 'button' : 'menuitem', { name: label, exact: true });
+          const downloadPromise = page.waitForEvent('download', { timeout: 210_000 });
+          const notice = page.locator('.wk-export-status, .mf-notice').filter({ hasText: /^Couldn't export / });
+          const errorPromise = notice.waitFor({ timeout: 210_000 }).then(async () => {
+            throw new Error(await notice.innerText());
           });
-          const file = await outputFile(`diagram-${id}.pptx`);
-          const data = Buffer.from(encoded, 'base64');
+          const [download] = await Promise.all([Promise.race([downloadPromise, errorPromise]), item.click()]);
+          const file = await outputFile(`${options.view === 'canvas' ? 'diagram' : options.view}-${id}.${format}`);
+          const source = await download.path();
+          const data = await readFile(source);
           await writeFile(file, data, { flag: 'wx' });
           jobs.set(id, { ...base, status: 'complete', file, bytes: data.length });
         } finally { await session.close(); }

@@ -33,12 +33,11 @@ export interface RenderBridge {
   layout(direction: 'TB' | 'LR'): Promise<Diagram>;
   importImage(base64: string, name: string, mime: string): Promise<NodeImage>;
   gif(options: RenderGifOptions): Promise<string>;
-  /** the shown flowchart as a .pptx, base64 */
-  pptx(): Promise<string>;
 }
 declare global {
   interface Window {
     __marmerladeRender?: boolean;
+    __marmerladeExport?: boolean;
     __marmerladeProgress?: { frame: number; total: number };
     marmerladeRenderer?: RenderBridge;
   }

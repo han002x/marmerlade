@@ -214,8 +214,7 @@ and meaningful filenames. Keep synthetic examples separate from factual claims.
 **Mechanics:** Use the MCP workspace's saved JSON or the browser's Export file
 for the complete editable project. `export_mermaid` carries structure and
 document references, not document bodies or styling. Use the slide window's
-Export Markdown or print from Present view for PDF. Use `export_gif` for native
-animation, `export_pptx` for an editable PowerPoint slide, and poll `get_render_job` until complete or failed. The export pins
+Export Markdown or use `export_pdf` and `export_pptx` for diagrams, wiki pages, and complete decks. Flowchart PowerPoint shapes stay editable; other export pages are pictures. Use `export_gif` for native animation and poll `get_render_job` until complete or failed. The export pins
 the requested revision. Previews and exports are saved in `marmerlade-output/`
 beside the workspace file. Browser automation and FFmpeg
 can produce walkthrough recordings when those are requested. Do not label a

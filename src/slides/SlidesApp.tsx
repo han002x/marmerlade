@@ -1,3 +1,4 @@
+import { useDocumentExport } from '../export/useDocumentExport';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { retitleField } from '../retitle';
 import { useDiagram, useEntities } from '../store';
@@ -57,6 +58,7 @@ export default function SlidesApp({ deckId, nodeId, slide, presenter }: {
   /** this window is the speaker's view of a presentation running in another */
   presenter?: boolean;
 }) {
+  const documentExport = useDocumentExport();
   const nodes = useDiagram((s) => s.nodes);
   const decks = useDiagram((s) => s.decks);
   const deck = decks.find((d) => d.id === deckId);
@@ -435,6 +437,8 @@ export default function SlidesApp({ deckId, nodeId, slide, presenter }: {
               Present
             </a>
             <Menu className="wk-icon" align="end" label="Deck actions" button={<Icon name="more" size={16} />}>
+              <button role="menuitem" disabled={documentExport.busy !== null} onClick={() => void documentExport.run('pdf', { kind: 'slides', title: deck.title, slides, nodeId: node?.id })}>Export PDF</button>
+              <button role="menuitem" disabled={documentExport.busy !== null} onClick={() => void documentExport.run('pptx', { kind: 'slides', title: deck.title, slides, nodeId: node?.id })}>Export PowerPoint</button>
               <button role="menuitem" onClick={download}>Export Markdown</button>
               {node && <button role="menuitem" onClick={() => openNode(node.id)}>Show on canvas</button>}
               <button role="menuitem" className="danger" onClick={remove}>Delete deck</button>
@@ -442,6 +446,7 @@ export default function SlidesApp({ deckId, nodeId, slide, presenter }: {
           </>}
         </div>
       </header>
+      {(documentExport.busy || documentExport.error) && <div className="wk-export-status" role="status">{documentExport.error || `Exporting ${documentExport.busy?.toUpperCase()}…`}</div>}
       <ResizableSidebar id="deck-sidebar">
         <div className="wk-library-views" role="group" aria-label="Sidebar view">
           <button className="wk-btn" aria-label="Decks" title="Decks" aria-pressed={showDecks} onClick={() => setSidebar({ at: deckId, view: 'decks' })}><Icon name="deck" size={16} /><span>Decks</span></button>

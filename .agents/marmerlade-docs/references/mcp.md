@@ -1,7 +1,7 @@
 # Live workspace contract
 
 Discover the installed Marmerlade tool names; the client may prefix these names
-with its server namespace. The current server exposes thirteen tools, two
+with its server namespace. The current server exposes 14 tools, two
 resources, and two prompts. Validate calls against that server's registered input schemas.
 
 Before the MCP connection is loaded, `marmerlade call <tool> '<json>' --file <workspace>`
@@ -24,7 +24,8 @@ between calls. Render jobs finish before `call` exits. `call` refuses
 | `layout_diagram` | `{revision, direction?}` | Measure labels and arrange expanded graph; direction `TB` or `LR`, default `TB` |
 | `render_preview` | `{revision, ...renderOptions}` | PNG image, local file, revision, and diagnostics |
 | `export_gif` | `{revision, ...renderOptions, fps?, maxWidth?, flow?}` | Queues native GIF; returns `jobId` and pinned revision |
-| `export_pptx` | `{revision, ...renderOptions}` | Queues a PowerPoint file (one slide of editable shapes, flowchart canvas only); returns `jobId` and pinned revision |
+| `export_pptx` | `{revision, ...renderOptions}` | Queues editable flowchart, sequence picture, paginated wiki, or complete deck; returns `jobId` and pinned revision |
+| `export_pdf` | `{revision, ...renderOptions}` | Queues static rendered PDF for a diagram, wiki page, or complete deck; returns `jobId` and pinned revision |
 | `get_render_job` | `{jobId}` | Queued/running/complete/failed job status |
 | `open_workspace` | `{view?, id?, diagramKind?}` | Opens the requested view and returns `{url}`; `view` defaults to `canvas` |
 
@@ -107,12 +108,12 @@ does not preserve authored geometry. Use `apply_changes` for incremental edits.
 an ID; omitted wiki/slide IDs open their indexes. Opening a view does not
 capture a screenshot or verify content. Layout, folds, appearance, presentation,
 and custom walkthrough recordings can also use browser controls. Native
-`layout_diagram`, `render_preview`, `export_gif`, and `export_pptx` run isolated browser contexts.
+`layout_diagram`, `render_preview`, `export_gif`, `export_pdf`, and `export_pptx` run isolated browser contexts.
 
 ## Native media options
 
 Preview/export options are `view` (`canvas`, `wiki`, `slides`; default canvas),
-`id` for a wiki page or deck, optional `nodeId` for document context, `slide`
+`id` for a diagram entity, wiki page or deck, optional `nodeId` for document context, `slide`
 (one-based, default 1), `fold` (`current`, `expanded`, `collapsed`; default
 current), `appearance` (an installed preset ID, default paper), and `width` /
 `height` (default 1440 / 1000, bounds 640-2400 / 480-1800). Document views require
@@ -157,7 +158,7 @@ revision exists. They report the revision they actually rendered.
 Tools carry MCP annotations. `get_workspace`, `export_mermaid`, `list_icons`,
 `diagnose_environment`, `render_preview`, `get_render_job`, and `open_workspace`
 are read-only. `apply_changes` and `import_mermaid` are destructive: they replace
-or delete data. `import_image`, `layout_diagram`, `export_gif`, and `export_pptx` write files or
+or delete data. `import_image`, `layout_diagram`, `export_gif`, `export_pdf`, and `export_pptx` write files or
 state without deleting workspace content.
 
 Run `apply_changes` with `dryRun: true` before a large batch. It applies the same

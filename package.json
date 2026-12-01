@@ -16,7 +16,8 @@
     "test:mcp": "node --experimental-strip-types scripts/workspace-test.ts",
     "test:mcp:integration": "node scripts/mcp-integration.mjs",
     "test:skills": "node --experimental-strip-types scripts/skills-drift.ts",
-    "test:native": "node scripts/native-integration.mjs"
+    "test:native": "node scripts/native-integration.mjs",
+    "test:exports": "node scripts/document-exports.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -47,6 +48,7 @@
     "dompurify": "3.4.17",
     "gif.js": "^0.2.0",
     "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "marked": "18.2.0",
     "mermaid": "11.17.2",
     "open": "^11.0.4",

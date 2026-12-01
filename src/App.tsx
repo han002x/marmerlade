@@ -67,7 +67,7 @@ import { isTyping, useHotkeys } from './useHotkeys';
 import { copyNodes, imagesFromClipboard, nodesFromClipboard, snapshotClipboard } from './clipboard';
 import { importFile, saveForNavigation } from './persist';
 import { tidyAsPreview } from './tidy';
-import { captureFlowGif, download, exportImage } from './gif';
+import { captureFlowGif, captureImage, download, exportImage } from './gif';
 import { gifFileName } from './gifMath';
 import { FLOW_LEAD, flowCycle, flowSchedule, flowSeconds } from './flow';
 import { clock, seek, usePlayer } from './flowPlayer';
@@ -298,6 +298,13 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       await fitView({ padding: 0.2, duration: 0 });
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      if (format === 'pdf') {
+        const { exportDiagramPdf } = await import('./export/pictures');
+        const png = await captureImage(el, exportWidth);
+        const rect = el.getBoundingClientRect();
+        await exportDiagramPdf(png, rect.width, rect.height);
+        return;
+      }
       if (format === 'png') {
         await exportImage(el, exportWidth);
         return;

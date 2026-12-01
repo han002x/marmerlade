@@ -621,6 +621,11 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
         await exportImage(picture, width);
         return;
       }
+      if (format === 'pdf') {
+        const { exportDiagramPdf } = await import('../export/pictures');
+        await exportDiagramPdf(await captureImage(picture, width), exportSize.width, exportSize.height);
+        return;
+      }
       if (format === 'pptx') {
         const png = await captureImage(picture, 1920);
         const { exportPicturePptx } = await import('../pptx/export.ts');
@@ -954,6 +959,10 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
   if (native)
     return (
       <main className="sq-editor">
+        {window.__marmerladeExport && <div className="mf-toolbar">
+          <ExportMenu size={exportSize} disabled={!canExport} exporting={exporting} onExport={saveExport} />
+        </div>}
+        {exportError && <div className="mf-notice" role="alert">{exportError}</div>}
         <section className="sq-stage">
           {rows.length ? (
             <div className="sq-image fit" dangerouslySetInnerHTML={{ __html: svg }} />

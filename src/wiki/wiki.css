@@ -925,3 +925,18 @@ a.wk-item {
   .wk-bar { gap: 4px; }
   .wk-bar .product-brand { font-size: 0; }
 }
+
+.wk-export-status {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 100;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  max-width: min(480px, 90vw);
+  background: var(--mf-panel);
+  color: var(--mf-text);
+  border: 1px solid var(--mf-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px var(--mf-shadow);
+}

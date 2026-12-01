@@ -75,7 +75,8 @@ shapes and connectors. Folded groups are single cards, open groups are titled
 containers, and icons and images are pictures. The hand-drawn style is not carried
 over, and connectors are not attached to their shapes, so moving a shape in
 PowerPoint leaves its connectors behind. A sequence diagram is exported as one
-picture.
+picture. **Export PDF** downloads a static, full-diagram page at the chosen
+resolution.
 
 ## Shapes
 
@@ -146,6 +147,11 @@ comments preserve all links and their order when importing Mermaid back into
 marmerlade. Other Mermaid renderers ignore these comments. Mermaid stores page
 references; use `.marmerlade.json` to include page content.
 
+From **Page actions**, export the current wiki page as PDF or PowerPoint. The
+page title, Markdown formatting, tables, images and rendered diagrams are
+paginated into portrait pages. Both downloads contain static page pictures;
+use the Markdown source for editable text.
+
 ## Slides
 
 Press `⇧K` with a flowchart node selected, `K` with a sequence participant selected, or click its **Open slides** button to see the
@@ -203,7 +209,10 @@ own screen (every window on the deck stays on the same slide), `F` full
 screen, `Esc` exit. The same
 tools sit in the corner of the slide. The slide number lives in the URL
 (`#/slides/<id>?slide=3`). Print
-while presenting for a PDF, one slide per sheet. **Export Markdown** writes a
+while presenting for a PDF, one slide per sheet. From **Deck actions**, **Export PDF**
+and **Export PowerPoint** download the entire deck, one page or slide per source
+slide. PowerPoint retains speaker notes; both downloads use static pictures of
+the rendered slides (including objects and diagram embeds). **Export Markdown** writes a
 standalone `.md` with `marp: true`, every embed replaced by a Mermaid fence
 and wikilinks by their text; objects are written out with their full inline
 CSS and the deck's fonts as a Marp `style`. Slidev draws those fences

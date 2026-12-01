@@ -1,0 +1,31 @@
+.document-export-stage {
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  pointer-events: none;
+  color: var(--mf-text);
+}
+.document-export-slide { width: 1280px; }
+.document-export-slide .sl-slide { width: 1280px; border: 0; border-radius: 0; }
+.document-export-paper {
+  box-sizing: border-box;
+  width: 794px;
+  height: 1123px;
+  padding: 48px;
+  background: var(--mf-bg);
+  overflow: hidden;
+}
+.document-export-window { overflow: hidden; }
+.document-export-title {
+  font: 700 32px/1.2 var(--mf-heading-font);
+  margin: 0 0 24px;
+  overflow-wrap: anywhere;
+}
+.document-export-article { display: flow-root; }
+.document-export-article .wk-prose { padding: 0; max-width: none; }
+.document-export-article .wk-prose pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.document-export-article .wk-prose :is(img, .embed svg) {
+  max-height: 1000px;
+  object-fit: contain;
+}

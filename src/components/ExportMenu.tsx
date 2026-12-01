@@ -4,7 +4,7 @@ import { exportFile } from '../persist';
 import { Icon } from './Icon';
 import { ToolButton } from './ToolButton';
 
-export type ExportFormat = 'png' | 'gif' | 'pptx';
+export type ExportFormat = 'png' | 'gif' | 'pptx' | 'pdf';
 
 const widths = [900, 1440, 1920];
 
@@ -73,6 +73,10 @@ export function ExportMenu({ size, disabled, exporting, onExport }: {
           <button type="button" className="mf-menu-item" disabled={disabled || exporting !== null} onClick={() => save('gif')}>
             <Icon name="film" />
             <span>{exporting === 'gif' ? 'Exporting GIF…' : 'Export GIF'}</span>
+          </button>
+          <button type="button" className="mf-menu-item" disabled={disabled || exporting !== null} onClick={() => save('pdf')}>
+            <Icon name="page" />
+            <span>{exporting === 'pdf' ? 'Exporting PDF…' : 'Export PDF'}</span>
           </button>
           <button type="button" className="mf-menu-item" disabled={disabled || exporting !== null} onClick={() => save('pptx')}>
             <Icon name="square-p" />

@@ -244,10 +244,15 @@ async function main() {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, ({ revision, fps, maxWidth, flow, ...options }) => tool(() => renderer.exportGif(revision, options, { fps, maxWidth, flow })));
   server.registerTool('export_pptx', {
-    description: 'Start native PowerPoint export of the flowchart from an isolated revision: one slide of editable shapes and connectors in the current fold state. Returns a job ID immediately; poll get_render_job for the local .pptx file. Does not change the workspace.',
+    description: 'Start PowerPoint export from an isolated revision: editable flowchart, sequence picture, paginated wiki page, or complete slide deck. Returns a job ID immediately; poll get_render_job for the local .pptx file. Does not change the workspace.',
     inputSchema: pptxRequestSchema.shape,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  }, ({ revision, ...options }) => tool(() => renderer.exportPptx(revision, options)));
+  }, ({ revision, ...options }) => tool(() => renderer.exportDocument(revision, options, 'pptx')));
+  server.registerTool('export_pdf', {
+    description: 'Start PDF export of a diagram, wiki page, or complete slide deck from an isolated revision. Poll get_render_job for the local PDF file. Does not change the workspace.',
+    inputSchema: previewRequestSchema.shape,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ revision, ...options }) => tool(() => renderer.exportDocument(revision, options, 'pdf')));
   server.registerTool('get_render_job', {
     description: 'Read an asynchronous render job: queued, running with progress, complete with file, or failed with an error. Job IDs belong to this server session.',
     inputSchema: { jobId: z.string().uuid() },

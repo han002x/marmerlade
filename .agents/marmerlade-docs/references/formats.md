@@ -9,7 +9,8 @@
 | Wiki `body` | Markdown explanation, wikilinks, diagram embeds | Meaning depends on the workspace for links and live embeds |
 | Deck `body` | Slide Markdown, notes, directives, objects, embeds | Live references depend on the workspace |
 | Exported slide `.md` | Standalone deck with Mermaid snapshots and inline object CSS | Live embeds become snapshots; wikilinks become plain text |
-| PDF | Rendered presentation pages | No editable workspace or live navigation contract |
+| PDF | Rendered diagram, paginated wiki page, or full deck | Static pictures; no editable workspace or live navigation contract |
+| PowerPoint | Editable flowchart shapes/connectors; sequence, wiki and deck pictures; deck speaker notes | No live embeds or animation |
 | GIF | A rendered animation loop | No editable structure or document content |
 
 ## Wiki Markdown
@@ -171,7 +172,7 @@ behavior is not a property of the Mermaid file itself.
   fences, turns wikilinks into plain text, and writes object styles inline.
   Slidev renders Mermaid fences; Marp requires a Mermaid plugin. HTML support
   is needed for positioned objects.
-- Print from Present view for a PDF with one slide per sheet.
+- Export PDF or PowerPoint from Deck actions for the full deck. Print from Present view for a PDF with one slide per sheet.
 - Browser Export GIF records a loop of the diagram's animation. Playing or
   stepping a flow includes its sequence. A walkthrough recording is a separate
   artifact produced with browser capture, not the native diagram export.

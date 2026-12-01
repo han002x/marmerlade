@@ -182,7 +182,7 @@ export function MermaidPanel({width,onWidthChange,onClose,tree,source,showLinks=
   );
 }
 
-export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:Map<string,string>} = {}) {
+export function FlowchartSource({diagramId,drafts,onImport}: {diagramId?:string;drafts?:Map<string,string>;onImport?:(id:string|null)=>void} = {}) {
   const syncMermaid = useDiagram((s) => s.syncMermaid);
   const nodes = useStructure();
   const edges = useDiagram((s) => s.edges);
@@ -302,6 +302,7 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
         if(diagramId || store.diagrams) {
           store.createDiagram({kind:'sequence',source:src});
           if (typeof svg === 'string') growForImport(useDiagram.getState().activeDiagramId, svg);
+          onImport?.(useDiagram.getState().activeDiagramId);
         }
         else {
           store.setSequence(src);
@@ -319,8 +320,17 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
       if (imported) {
         const id = useDiagram.getState().activeDiagramId;
         void tidyAsPreview(undefined, { undoable: false, fitText: true }).then(async () => {
-          const svg = await diagramSvg(src, activeAppearance());
-          growForImport(id, svg);
+          const { nodes, edges } = useDiagram.getState();
+          const unchanged = () => {
+            const current = useDiagram.getState();
+            return pendingSource.current === src && current.activeDiagramId === id && current.nodes === nodes && current.edges === edges;
+          };
+          try {
+            const svg = await diagramSvg(src, activeAppearance());
+            if (unchanged()) growForImport(id, svg);
+          } finally {
+            if (unchanged()) onImport?.(id);
+          }
         }).catch(() => {});
       }
       if(diagramId)drafts?.delete(diagramId);
@@ -330,21 +340,26 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
       setErr(res.error);
     }
   };
-  const scheduleSync = (src: string) => {
+  const scheduleSync = (src: string, immediate = false) => {
     pendingSource.current = src;
     if(diagramId)drafts?.set(diagramId,src);
     if (syncTimer.current) window.clearTimeout(syncTimer.current);
+    if (immediate) {
+      syncTimer.current = null;
+      runSync(src);
+      return;
+    }
     syncTimer.current = window.setTimeout(() => {
       syncTimer.current = null;
       runSync(src);
     }, 400);
   };
-  const edit = (value: string) => {
+  const edit = (value: string, immediate = false) => {
     setText(value);
     setEdited(true);
     cancelDwell();
     showGap(null);
-    scheduleSync(value);
+    scheduleSync(value, immediate);
   };
   const flushSource = () => {
     if (syncTimer.current === null) return;
@@ -576,13 +591,16 @@ export function FlowchartSource({diagramId,drafts}: {diagramId?:string;drafts?:M
             aria-label="Mermaid source"
             onBlur={flushSource}
             onPaste={(e) => {
-              pasted.current = true;
-              // an empty diagram's box holds only its header: a paste replaces
-              // it, so the pasted header (and its direction) is the one kept
               const incoming = e.clipboardData.getData('text/plain');
-              if (!incoming.trim() || !/^((flowchart|graph)(\s+\w+)?)?$/i.test(text.trim())) return;
+              if (!incoming) return;
+              pasted.current = true;
               e.preventDefault();
-              edit(incoming);
+              // An empty diagram contains only a header, which the paste replaces.
+              const replace = incoming.trim() && /^((flowchart|graph)(\s+\w+)?)?$/i.test(text.trim());
+              const start = replace ? 0 : e.currentTarget.selectionStart;
+              const end = replace ? text.length : e.currentTarget.selectionEnd;
+              edit(text.slice(0, start) + incoming + text.slice(end), true);
+              requestAnimationFrame(() => textareaRef.current?.setSelectionRange(start + incoming.length, start + incoming.length));
             }}
             onScroll={syncScroll}
             onMouseMove={hoverFromMouse}

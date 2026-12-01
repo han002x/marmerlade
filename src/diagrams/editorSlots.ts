@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 export interface EditorSlots {
   diagramId: string;
   workspaceZoom: number;
+  importFit: number;
   toolbar: HTMLElement | null;
   /** Board-level host for the flowchart style panel, outside the zoomed editor frame. */
   stylePanel: HTMLElement | null;

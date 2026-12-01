@@ -116,6 +116,7 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
   const canExport = drawing.source === source && !renderError && exportSize.width >= 2 && exportSize.height >= 2;
   const textarea = useRef<HTMLTextAreaElement>(null);
   const revision = useRef(0);
+  const immediateDraft = useRef<string | null>(null);
   const base = useRef(source);
   const cancel = () => {
     revision.current++;
@@ -235,7 +236,14 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
     void commit(value);
   });
   useEffect(() => {
-    if (source === draft) return;
+    if (source === draft) {
+      immediateDraft.current = null;
+      return;
+    }
+    if (immediateDraft.current === draft) {
+      immediateDraft.current = null;
+      return;
+    }
     const timer = setTimeout(() => syncDraft(draft), 350);
     return () => clearTimeout(timer);
   }, [source, draft]);
@@ -794,9 +802,28 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
               select(rows.findIndex((r) => at >= r.start && at <= r.end));
             }
           }}
+          onPaste={(event) => {
+            const incoming = event.clipboardData.getData('text/plain');
+            if (!incoming) return;
+            event.preventDefault();
+            const replace = incoming.trim() && /^sequenceDiagram$/i.test(draft.trim());
+            const start = replace ? 0 : event.currentTarget.selectionStart;
+            const end = replace ? draft.length : event.currentTarget.selectionEnd;
+            const value = draft.slice(0, start) + incoming + draft.slice(end);
+            cancel();
+            if (slots) slots.drafts.set(slots.diagramId, value);
+            immediateDraft.current = value;
+            setDraft(value);
+            resetPlacement();
+            closeProperties();
+            setRenderError('');
+            void commit(value);
+            requestAnimationFrame(() => textarea.current?.setSelectionRange(start + incoming.length, start + incoming.length));
+          }}
           onChange={(e) => {
             const value = e.target.value;
             cancel();
+            immediateDraft.current = null;
             if (slots) slots.drafts.set(slots.diagramId, value);
             setDraft(value);
             resetPlacement();

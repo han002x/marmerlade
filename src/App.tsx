@@ -132,7 +132,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
   const undo = useDiagram((s) => s.undo);
   const { fitView, screenToFlowPosition, getZoom, setViewport } = useReactFlow();
   useWorkspaceZoom(slots?.workspaceZoom);
-  useEmbeddedFit(slots ? embeddedFitOptions(slots.workspaceZoom) : undefined);
+  useEmbeddedFit(slots ? embeddedFitOptions(slots.workspaceZoom) : undefined, slots?.importFit);
   const embedded = Boolean(slots);
   const canvasRef = useRef<HTMLDivElement>(null);
   const flowStore = useStoreApi();

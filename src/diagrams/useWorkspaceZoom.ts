@@ -26,7 +26,7 @@ export function useWorkspaceZoom(workspaceZoom?: number) {
  * resized until the view is moved. The editor can open before the workspace's own first fit
  * shrinks its pane, so a single fit would frame the diagram in the old, larger pane.
  */
-export function useEmbeddedFit(options?: FitViewOptions) {
+export function useEmbeddedFit(options?: FitViewOptions, importFit?: number) {
   const store = useStoreApi();
   const { fitView, getViewport } = useReactFlow();
   const latest = useRef(options);
@@ -53,4 +53,13 @@ export function useEmbeddedFit(options?: FitViewOptions) {
     fit(store.getState());
     return unsubscribe;
   }, [enabled, store, fitView, getViewport]);
+
+  useEffect(() => {
+    if (!enabled || !importFit) return;
+    const frames: number[] = [];
+    frames.push(requestAnimationFrame(() => {
+      frames.push(requestAnimationFrame(() => void fitView(latest.current)));
+    }));
+    return () => frames.forEach(cancelAnimationFrame);
+  }, [enabled, importFit, fitView]);
 }

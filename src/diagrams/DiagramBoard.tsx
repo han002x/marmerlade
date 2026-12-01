@@ -67,8 +67,14 @@ type EntityNode = Node<
   },
   'diagram'
 >;
+function titleScale(zoom: number, size: DiagramEntity['size']) {
+  return Math.max(1, Math.min(1 / zoom, size.width / 168, size.height / 80));
+}
+
 function DiagramFrame({ data }: NodeProps<EntityNode>) {
   const { entity, editing } = data;
+  const { zoom } = useViewport();
+  const scale = titleScale(zoom, entity.size);
   const appearance = activeAppearance(useAppearance());
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
@@ -104,7 +110,7 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
   }, [svg, sequence, sequenceStyles, editing]);
   return (
     <article className={'diagram-entity' + (editing ? ' is-editing' : '')} aria-label={entity.title} data-diagram-id={entity.id}>
-      <header className="diagram-title">
+      <header className="diagram-title" style={{ transform: `scale(${scale})`, maxWidth: `${100 / scale}%` }}>
         <DiagramName
           className="nodrag workspace-nopan"
           value={entity.title}
@@ -244,6 +250,15 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   const active = state.activeDiagramId;
   const hash = useHash();
   const { screenToFlowPosition, setCenter, getViewport, setViewport, fitView } = useReactFlow();
+  const [importFit, setImportFit] = useState(0);
+  const frameImport = useCallback((id: string | null) => {
+    if (!id || useDiagram.getState().activeDiagramId !== id) return;
+    setImportFit((revision) => revision + 1);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (useDiagram.getState().activeDiagramId === id)
+        void fitView({ nodes: [{ id }], padding: 0.15, maxZoom: 0.85 });
+    }));
+  }, [fitView]);
   const viewport = useViewport();
   const panning = useKeyPress('Space');
   const appearance = activeAppearance(useAppearance());
@@ -610,6 +625,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
         workspaceActions,
         onImport: () => file.current?.click(),
         workspaceZoom: viewport.zoom,
+        importFit,
       }
     : undefined;
   return (
@@ -779,7 +795,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
           fitView
           fitViewOptions={{ padding: 0.15, maxZoom: 0.85 }}
           minZoom={0.05}
-          maxZoom={8}
+          maxZoom={16}
           deleteKeyCode={null}
           nodesConnectable={false}
           zoomOnDoubleClick={false}
@@ -902,9 +918,9 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
                 }}
                 style={{
                   left: dragPositions?.get(opened.id)?.x ?? opened.position.x,
-                  top: (dragPositions?.get(opened.id)?.y ?? opened.position.y) + titleHeight,
+                  top: (dragPositions?.get(opened.id)?.y ?? opened.position.y) + titleHeight * titleScale(viewport.zoom, opened.size),
                   width: opened.size.width * viewport.zoom,
-                  height: (opened.size.height - titleHeight) * viewport.zoom,
+                  height: (opened.size.height - titleHeight * titleScale(viewport.zoom, opened.size)) * viewport.zoom,
                   transform: `scale(${1 / viewport.zoom})`,
                 }}
               >
@@ -976,11 +992,11 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
           }
           source={
             opened?.kind === 'flowchart' ? (
-              <FlowchartSource key={opened.id} diagramId={opened.id} drafts={drafts} />
+              <FlowchartSource key={opened.id} diagramId={opened.id} drafts={drafts} onImport={frameImport} />
             ) : opened?.kind === 'sequence' ? (
               <div className="mf-sequence-source" ref={setSequenceSource} />
             ) : (
-              <PasteSource />
+              <PasteSource onImport={frameImport} />
             )
           }
         />

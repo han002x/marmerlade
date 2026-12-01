@@ -98,6 +98,10 @@
   padding: 4px 8px;
   box-sizing: border-box;
   cursor: grab;
+  position: relative;
+  z-index: 1;
+  transform-origin: top left;
+  background: var(--mf-diagram);
   font: 13px var(--mf-ui-font);
 }
 .react-flow__node.selected > .diagram-entity .diagram-title,
@@ -111,7 +115,7 @@
 .diagram-title input {
   width: 140px;
   field-sizing: content;
-  min-width: 80px;
+  min-width: 0;
   max-width: min(210px, 48vw);
   font: 500 15px var(--mf-ui-font);
   color: inherit;

@@ -4,7 +4,7 @@
   <p><strong>All-in-one Diagram, Wiki & Slides maker.</strong></p>
   <p>View, edit, style & animate diagrams, wiki pages and slide decks in Mermaid and Markdown compatible editors! Use with any AI agents for MCP driven generation!</p>
   <p>
-    <a href="https://han002x.github.io/marmerlade/"><strong>Open Marmerlade in your browser →</strong></a>
+    <a href="https://han002x.github.io/marmerlade/"><strong>Try Marmerlade! →</strong></a>
   </p>
   <p>
     <a href="https://www.npmjs.com/package/marmerlade"><img src="https://img.shields.io/npm/v/marmerlade?color=e8833a&label=npm" alt="npm version"></a>
@@ -12,7 +12,7 @@
     <img src="https://img.shields.io/badge/MCP-ready-6b4fbb" alt="Works with MCP assistants">
   </p>
   <p>
-    <a href="#try-it-now">Try it</a> ·
+    <a href="#features">Features</a> ·
     <a href="#let-your-ai-assistant-draw-it">Use with AI</a> ·
     <a href="docs/prompts.md">Prompt library</a> ·
     <a href="docs/usage.md">User guide</a> ·
@@ -21,9 +21,9 @@
   </p>
 </div>
 
-![Animated support workflow in Halloween mode with Kiro and GitHub icons](public/04-exported-diagram.gif)
+![Simple Marmerlade Workflow](public/marmer-info.gif)
 
-<p align="center"><sub>A support workflow in Halloween mode, exported directly from Marmerlade as an animated GIF.</sub></p>
+<p align="center"><sub>A simple workflow in Marmerlade, exported directly from Marmerlade.</sub></p>
 
 ## Why Marmerlade?
 
@@ -32,30 +32,17 @@ AI has taken over coding, and massive amount of docs are being generated in `Mer
 - **Mermaid can be difficult to read & edit.** AI slop is real, and most diagrams are difficult to read and edit. Marmerlade enables you to move elements, fold away details using `subgraph`, and style the way you like it.
 - **Disconnected docs.** Multiple markdown files nested within folders, and mermaid diagram nested within markdown files makes navigating codebase & documentation a headache. Marmerlade makes references between diagrams, wiki pages, slide decks seamless.
 
-## What you can do
+## Features
 
 | | |
 | --- | --- |
-| 🧜 **Mermaid first** | Paste Mermaid to start, edit visually on canvas or in source text. Always  |
+| 🧜 **Mermaid first** | Paste Mermaid to start, edit visually on canvas or in source text. |
 | ✒️ **Style your way** | Make mermaid even prettier (to your taste)! |
 | ▶️ **Animate diagrams** | Animate connections in sequence, step through a flow, or export the loop as a GIF. |
-| 🪗 **Fold diagrams** | Nest groups to any depth. Fold a whole level at once, or open one group at a time. |
+| 🪗 **Fold diagrams** | Nest groups to any depth, folds easily - drill up and down as required. One diagram for multiple audience, morph between overview and detail views instantly. |
 | 📖 **All-in-one docs, connected wiki & slides** | Link pages & decks to nodes, Markdown compatible (always). |
 | 🤖 **AI-native** | Let your AI agent create beautiful documentation. Works directly on marmerlade workspace with marmerlade MCP. |
-
-
-## Try it now
-
-Open **[han002x.github.io/marmerlade](https://han002x.github.io/marmerlade/)**.
-No sign-up or install. Your work data autosaves in your local browser.
-
-Use the product bar to switch between [Diagrams](https://han002x.github.io/marmerlade/#/diagrams),
-[Wiki pages](https://han002x.github.io/marmerlade/#/wiki), and
-[Slide decks](https://han002x.github.io/marmerlade/#/slides). You can create a page
-or deck directly in its own editor and link it to diagram nodes later.
-
-To keep or share a workspace, choose **Export → Workspace file**. You get a
-single `.marmerlade.json` file that anyone can open with **Import file**.
+| 📦 **Save & share workspaces** | Save your entire workspace as a single `.marmerlade.json` file with **Export → Workspace file**. Anyone can reopen it with **Import file**. |
 
 ## Let your AI assistant draw it
 

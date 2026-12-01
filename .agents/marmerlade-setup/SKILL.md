@@ -46,7 +46,7 @@ With npm available, no install is needed. `--host` defaults to the agents
 already configured in the project, or Kiro when none is found:
 
 ```bash
-npx -y marmerlade@latest setup --project /absolute/project --host kiro --file architecture.marmerlade.json
+npx -y marmerlade@latest setup --project /absolute/project --host kiro --file docs.mermerlade.json
 ```
 
 From npx, setup writes an `npx -y marmerlade@<version>` launcher, so the config
@@ -56,26 +56,26 @@ otherwise the first preview or export downloads it.
 With the npm package installed (`npm install -g marmerlade`):
 
 ```bash
-marmerlade setup --project /absolute/project --host claude --file architecture.marmerlade.json
+marmerlade setup --project /absolute/project --host claude --file docs.mermerlade.json
 ```
 
 From a built source checkout:
 
 ```bash
-node /absolute/path/to/marmerlade/dist/cli.js setup --project /absolute/project --host kiro --file architecture.marmerlade.json
+node /absolute/path/to/marmerlade/dist/cli.js setup --project /absolute/project --host kiro --file docs.mermerlade.json
 ```
 
 If Node or the built package is missing, use the supplied bootstrap script.
 POSIX from a source checkout:
 
 ```bash
-bash /absolute/path/to/marmerlade/scripts/bootstrap.sh --project /absolute/project --host codex --file architecture.marmerlade.json
+bash /absolute/path/to/marmerlade/scripts/bootstrap.sh --project /absolute/project --host codex --file docs.mermerlade.json
 ```
 
 Windows PowerShell from a source checkout:
 
 ```powershell
-& C:\path\to\marmerlade\scripts\bootstrap.ps1 -Project C:\project -AgentHost kiro -WorkspaceFile architecture.marmerlade.json
+& C:\path\to\marmerlade\scripts\bootstrap.ps1 -Project C:\project -AgentHost kiro -WorkspaceFile docs.mermerlade.json
 ```
 
 For a trusted release tarball, pass `--package /path/release.tgz` to the POSIX
@@ -107,7 +107,7 @@ Call `get_workspace` and `diagnose_environment` after reconnecting.
 If MCP cannot start, run the same checks outside MCP:
 
 ```bash
-node /absolute/path/to/marmerlade/dist/cli.js doctor --file /absolute/project/architecture.marmerlade.json
+node /absolute/path/to/marmerlade/dist/cli.js doctor --file /absolute/project/docs.mermerlade.json
 ```
 
 Follow the returned checks and command/argument fixes. A missing browser library
@@ -130,7 +130,7 @@ instead of claiming the desktop window is visible. Verify the app through
 For a browser app independent of an agent session, use:
 
 ```bash
-node /absolute/path/to/marmerlade/dist/cli.js serve --file /absolute/project/architecture.marmerlade.json --open
+node /absolute/path/to/marmerlade/dist/cli.js serve --file /absolute/project/docs.mermerlade.json --open
 ```
 
 Keep one server process per workspace file. Stop the MCP instance before serving

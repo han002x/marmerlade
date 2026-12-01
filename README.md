@@ -27,62 +27,32 @@
 
 ## Why Marmerlade?
 
-Most architecture diagrams have one of two problems. They are either too simple
-to be useful or too detailed to read. Marmerlade lets you have both.
+AI has taken over coding, and massive amount of docs are being generated in `Mermaid` & `Markdown` everyday. AI generated docs experiences the same issues.
 
-- **Fold the detail away.** Collapse any group into a single card, then unfold
-  it when someone asks "what's inside?". Connections follow the folded cards, so
-  the overview stays accurate.
-- **Explain it in one place.** Attach wiki pages and slide decks to the nodes
-  they describe. Embedded diagrams update everywhere when you change the canvas.
-- **Speak Mermaid.** Paste Mermaid to start, edit visually or in source, and
-  export Mermaid when you need it somewhere else.
-- **Hand it to your AI assistant.** Connect Claude Code, Codex, Cursor, Kiro, or
-  Antigravity, and watch the canvas update live as it maps your codebase.
+- **Mermaid can be difficult to read & edit.** AI slop is real, and most diagrams are difficult to read and edit. Marmerlade enables you to move elements, fold away details using `subgraph`, and style the way you like it.
+- **Disconnected docs.** Multiple markdown files nested within folders, and mermaid diagram nested within markdown files makes navigating codebase & documentation a headache. Marmerlade makes references between diagrams, wiki pages, slide decks seamless.
 
 ## What you can do
 
 | | |
 | --- | --- |
-| 🧜 **Mermaid editing** | Edit source beside the canvas. Edit flowcharts and sequence diagrams in the same workspace, then export either as Mermaid. |
-| ✒️ **Style it your way** | Let's make mermaid even prettier! |
-| ▶️ **Animated diagrams** | Animate connections in sequence, step through a flow, or export the loop as a GIF. |
-| 🪗 **Foldable diagrams** | Nest groups to any depth. Fold a whole level at once, or open one group at a time. |
-| 📖 **Connected wiki** | Link pages to nodes, share a page across nodes, and follow wikilinks and backlinks. |
-| 🎞️ **Markdown slides** | Write decks with live diagram embeds, speaker notes, and a presenter view. Print to PDF. |
-| 🤖 **Live AI canvas** | Let an assistant read and edit your workspace while the browser follows along. |
+| 🧜 **Mermaid first** | Paste Mermaid to start, edit visually on canvas or in source text. Always  |
+| ✒️ **Style your way** | Make mermaid even prettier (to your taste)! |
+| ▶️ **Animate diagrams** | Animate connections in sequence, step through a flow, or export the loop as a GIF. |
+| 🪗 **Fold diagrams** | Nest groups to any depth. Fold a whole level at once, or open one group at a time. |
+| 📖 **All-in-one docs, connected wiki & slides** | Link pages & decks to nodes, Markdown compatible (always). |
+| 🤖 **AI-native** | Let your AI agent create beautiful documentation. Works directly on marmerlade workspace with marmerlade MCP. |
 
 
 ## Try it now
 
 Open **[han002x.github.io/marmerlade](https://han002x.github.io/marmerlade/)**.
-No sign-up or install. Your work autosaves in your browser.
+No sign-up or install. Your work data autosaves in your local browser.
 
 Use the product bar to switch between [Diagrams](https://han002x.github.io/marmerlade/#/diagrams),
 [Wiki pages](https://han002x.github.io/marmerlade/#/wiki), and
 [Slide decks](https://han002x.github.io/marmerlade/#/slides). You can create a page
 or deck directly in its own editor and link it to diagram nodes later.
-
-In Diagrams, press `Space` to open the Mermaid panel and paste:
-
-```mermaid
-flowchart LR
-  question[Customer question] --> search
-  subgraph retrieval[Retrieve knowledge]
-    search[Search sources] --> rank[Rank passages]
-  end
-  rank --> answer[Write answer]
-  answer --> reply[Customer reply]
-```
-
-Then try these keys:
-
-| Key | What happens |
-| --- | --- |
-| `F` | Select **Retrieve knowledge** and fold it into one card. Press again to unfold. |
-| `W` | Open the selected node's wiki page. |
-| `K` | Open the selected node's slide deck. |
-| `P` | Play the flow from start to finish. |
 
 To keep or share a workspace, choose **Export → Workspace file**. You get a
 single `.marmerlade.json` file that anyone can open with **Import file**.
@@ -118,7 +88,7 @@ server with [manual configuration](docs/mcp.md#connect-an-assistant).
 
 The agent reads the code, builds a foldable diagram with wiki pages and a
 README deck, and opens it in your browser. Changes save to
-`architecture.marmerlade.json`, so you can commit them with your code. After the
+`docs.mermerlade.json`, so you can commit them with your code. After the
 next restart, the MCP tools and skills load directly. Try
 [tracing a request flow](docs/prompts.md#trace-an-api-request-or-user-journey),
 [planning a feature](docs/prompts.md#plan-a-feature), or
@@ -128,7 +98,7 @@ next restart, the MCP tools and skills load directly. Try
 <summary><strong>Troubleshooting and other setups</strong></summary>
 
 - **Something isn't connecting?** From your project directory, run
-  `npx -y marmerlade@latest doctor --file architecture.marmerlade.json`.
+  `npx -y marmerlade@latest doctor --file docs.mermerlade.json`.
 - **Updating:** run the setup command from the prompt again with `--replace`,
   then restart your assistant's MCP connection. Setup pins the version it
   installed, so it treats a newer release as a different server.

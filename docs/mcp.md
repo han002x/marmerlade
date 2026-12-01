@@ -13,7 +13,7 @@ From your checkout:
 ```bash
 npm install
 npm run build
-node dist/cli.js --file ./architecture.marmerlade.json
+node dist/cli.js --file ./docs.mermerlade.json
 ```
 
 The server prints its browser URL to stderr. Open that URL, or ask your assistant
@@ -25,7 +25,7 @@ command in a terminal alone does not register it with an assistant.
 The package includes director, codebase-map, docs, and setup skills. Configure a project with:
 
 ```bash
-node dist/cli.js setup --project /absolute/project --host both --file architecture.marmerlade.json
+node dist/cli.js setup --project /absolute/project --host both --file docs.mermerlade.json
 ```
 
 Choose `codex`, `kiro`, `claude`, `cursor`, `antigravity`, or `both` (codex and
@@ -74,8 +74,8 @@ PowerShell. It does not assume this package has been published to npm. Chromium
 may need system libraries on a minimal Linux machine; doctor reports the launch
 failure and the host agent can address it with its normal installation policy.
 
-Run `node dist/cli.js doctor --file /absolute/project/architecture.marmerlade.json`
-when MCP cannot start. Run `node dist/cli.js serve --file /absolute/project/architecture.marmerlade.json --open`
+Run `node dist/cli.js doctor --file /absolute/project/docs.mermerlade.json`
+when MCP cannot start. Run `node dist/cli.js serve --file /absolute/project/docs.mermerlade.json --open`
 for a standalone browser session after stopping any MCP process owning that file.
 No FFmpeg, Python, or local image model is required for native rendering.
 
@@ -99,7 +99,7 @@ Add this to `.kiro/settings/mcp.json` in your workspace, or
       "args": [
         "/absolute/path/to/marmerlade/dist/cli.js",
         "--file",
-        "/absolute/path/architecture.marmerlade.json"
+        "/absolute/path/docs.mermerlade.json"
       ],
       "disabled": false
     }
@@ -122,14 +122,14 @@ command = "node"
 args = [
   "/absolute/path/to/marmerlade/dist/cli.js",
   "--file",
-  "/absolute/path/architecture.marmerlade.json"
+  "/absolute/path/docs.mermerlade.json"
 ]
 ```
 
 Alternatively, register the server with the CLI:
 
 ```bash
-codex mcp add marmerlade -- node /absolute/path/to/marmerlade/dist/cli.js --file /absolute/path/architecture.marmerlade.json
+codex mcp add marmerlade -- node /absolute/path/to/marmerlade/dist/cli.js --file /absolute/path/docs.mermerlade.json
 ```
 
 Use `codex mcp list` to check registration and `/mcp` in a Codex session to
@@ -148,7 +148,7 @@ For clients using `mcpServers` JSON, such as Claude Desktop and Cursor:
       "args": [
         "/absolute/path/to/marmerlade/dist/cli.js",
         "--file",
-        "/absolute/path/architecture.marmerlade.json"
+        "/absolute/path/docs.mermerlade.json"
       ]
     }
   }
@@ -169,11 +169,11 @@ Edits through MCP update the browser and save to the workspace JSON file.
 Once the package is published, you can start it with:
 
 ```bash
-npx -y marmerlade --file ./architecture.marmerlade.json
+npx -y marmerlade --file ./docs.mermerlade.json
 ```
 
 In your client configuration, use `"npx"` as the command and
-`["-y", "marmerlade", "--file", "/absolute/path/architecture.marmerlade.json"]`
+`["-y", "marmerlade", "--file", "/absolute/path/docs.mermerlade.json"]`
 as the arguments.
 
 ## Tools and resources

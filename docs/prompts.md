@@ -24,12 +24,12 @@ You need Node.js 22.12 or newer.
 
 Open your project in your coding agent and paste this prompt:
 
-> If Marmerlade is not already connected to my architecture workspace, set it up for yourself: run `npx -y marmerlade@latest setup --with-browser --file architecture.marmerlade.json --host <you>`,
+> If Marmerlade is not already connected to my architecture workspace, set it up for yourself: run `npx -y marmerlade@latest setup --with-browser --file docs.mermerlade.json --host <you>`,
 > where `<you>` is `kiro`, `claude`, `codex`, `cursor`, or `antigravity`,
 > whichever agent you are. Then read the `marmerlade-codebase-map` SKILL.md
 > installed by setup, and follow it to map this repository. Use the
 > Marmerlade MCP tools if they're connected; otherwise run the same tools with
-> `npx -y marmerlade@latest call <tool> '<json>' --file architecture.marmerlade.json`.
+> `npx -y marmerlade@latest call <tool> '<json>' --file docs.mermerlade.json`.
 > Finish by opening the README deck through the persistent MCP connection or
 > standalone server, and give me the workspace file path and reachable URL.
 

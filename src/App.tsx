@@ -629,7 +629,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         ].map((leg, i) => ({
           id: `__mf_ghost_edge_${i}__`,
           type: 'diagram',
-          zIndex: 1,
+          zIndex: 0,
           source: endOf(leg.source),
           target: endOf(leg.target),
           ...sidesOf(endOf(leg.source), endOf(leg.target)),
@@ -656,9 +656,8 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
           ].filter(Boolean).join(' ') || undefined,
           type: 'diagram',
           selected: isSelected,
-          // Keep connections and their arrowheads visible over node outlines.
           reconnectable: isSelected,
-          zIndex: 1,
+          zIndex: 0,
           source: e.source,
           target: e.target,
           ...(route
@@ -674,7 +673,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       ...folded.map((f) => ({
         id: f.id,
         type: 'diagram',
-        zIndex: 1,
+        zIndex: 0,
         source: f.source,
         target: f.target,
         ...sidesOf(f.source, f.target),

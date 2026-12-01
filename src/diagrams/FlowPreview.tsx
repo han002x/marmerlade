@@ -51,7 +51,7 @@ export function FlowPreview({ entity }: { entity: FlowEntity }) {
       const a = rects.get(source), b = rects.get(target);
       const [from, to] = a && b ? autoSides(a, b, direction) : ['bottom', 'top'];
       const route = !folded && edge.route && !edge.sourceSide && !edge.targetSide && still(edge.source, edge.route.from) && still(edge.target, edge.route.to) ? edge.route : undefined;
-      return { id: edge.id, type: 'diagram', source, target, zIndex: 1, label: edge.label,
+      return { id: edge.id, type: 'diagram', source, target, zIndex: 0, label: edge.label,
         sourceHandle: route?.sourceSide ?? (!folded && edge.sourceSide || from),
         targetHandle: route?.targetSide ?? (!folded && edge.targetSide || to),
         data: { style: edge.style, folded, count: folded ? edge.count : undefined, points: route?.points, labelAt: route?.label } };

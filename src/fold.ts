@@ -58,6 +58,53 @@ export function groupOrigin(
   return Number.isFinite(x) ? { x, y } : null;
 }
 
+/** Translate each selected subtree once, even when both a group and its child
+ * are selected. All deltas are relative to the same pre-gesture diagram. */
+function translateNodes(nodes: DiagramNode[], deltas: ReadonlyMap<string, Pick<Rect, 'x' | 'y'>>): DiagramNode[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  return nodes.map((node) => {
+    let delta = deltas.get(node.id);
+    let parent = node.parentId;
+    while (parent) {
+      delta = deltas.get(parent) ?? delta;
+      parent = byId.get(parent)?.parentId ?? null;
+    }
+    if (!delta || (!delta.x && !delta.y)) return node;
+    return { ...node, position: { x: node.position.x + delta.x, y: node.position.y + delta.y } };
+  });
+}
+
+/** A rigid translation carries a valid routed edge along with both ends.
+ * Moving just one end invalidates that route, but undo still restores it. */
+export function translateGraph(nodes: DiagramNode[], edges: DiagramEdge[], deltas: ReadonlyMap<string, Pick<Rect, 'x' | 'y'>>) {
+  const moved = translateNodes(nodes, deltas);
+  const offsets = new Map(moved.map((node, i) => [
+    node.id, { x: node.position.x - nodes[i].position.x, y: node.position.y - nodes[i].position.y },
+  ]));
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const nonzero = (p?: Pick<Rect, 'x' | 'y'>) => !!p && (p.x !== 0 || p.y !== 0);
+  const still = (id: string, point: Pick<Rect, 'x' | 'y'>) => {
+    const node = byId.get(id);
+    return !!node && Math.abs(node.position.x - point.x) < 0.5 && Math.abs(node.position.y - point.y) < 0.5;
+  };
+  const nextEdges = edges.map((edge) => {
+    const { route } = edge;
+    const a = offsets.get(edge.source), b = offsets.get(edge.target);
+    if (!route || (!nonzero(a) && !nonzero(b))) return edge;
+    if (a && b && Math.abs(a.x - b.x) < 0.000001 && Math.abs(a.y - b.y) < 0.000001 &&
+        still(edge.source, route.from) && still(edge.target, route.to)) {
+      const shift = (p: Pick<Rect, 'x' | 'y'>) => ({ x: p.x + a.x, y: p.y + a.y });
+      return { ...edge, route: {
+        ...route, from: shift(route.from), to: shift(route.to), points: route.points.map(shift),
+        ...(route.label && { label: shift(route.label) }),
+      } };
+    }
+    const { route: _route, ...rest } = edge;
+    return rest;
+  });
+  return { nodes: moved, edges: nextEdges };
+}
+
 /** An unfolded group: drawn as a titled sheet, with no card on screen. */
 export const isOpenGroup = (n: DiagramNode, kids: Map<string | null, DiagramNode[]>) =>
   !n.collapsed && kids.has(n.id);

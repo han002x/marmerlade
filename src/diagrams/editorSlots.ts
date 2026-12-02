@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import type { FrameView } from './frameViewport';
 
 export interface EditorSlots {
   diagramId: string;
-  workspaceZoom: number;
+  frame: FrameView;
+  saveView: () => void;
   importFit: number;
   toolbar: HTMLElement | null;
   /** Board-level host for the flowchart style panel, outside the zoomed editor frame. */

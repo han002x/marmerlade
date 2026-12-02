@@ -189,6 +189,8 @@ tokens are connection state, not fields in the saved workspace.
 
 
 Diagram entities in `diagram.diagrams` share one canvas. Each has an ID,
-title, position, size, and a discriminated `kind`. Flowcharts store nodes and
+title, position, size, an optional content `camera`, and a discriminated `kind`.
+The camera records the content center, zoom, and reference frame size in diagram
+coordinates, independent of the workspace viewport. Flowcharts store nodes and
 edges. Sequences store source. The top-level graph and sequence fields project
 the first entity of each type for existing callers.

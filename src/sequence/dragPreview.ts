@@ -7,6 +7,7 @@ export function sequenceDragPreview(
   rows: Statement[],
   actor?: string,
   messageStart?: number,
+  repaint?: () => void,
 ) {
   const updates: ((delta: number) => void)[] = [];
   function translate(element: Element, weight = 1) {
@@ -21,7 +22,8 @@ export function sequenceDragPreview(
   }
   if (actor) {
     for (const part of svg.querySelectorAll('[data-sequence-actor]')) {
-      if (part.getAttribute('data-sequence-actor') === actor) translate(part);
+      if (part.getAttribute('data-sequence-actor') === actor &&
+        part.parentElement?.closest('[data-sequence-actor]')?.getAttribute('data-sequence-actor') !== actor) translate(part);
     }
   }
   const byStart = new Map(rows.map((row) => [row.start, row]));
@@ -72,5 +74,6 @@ export function sequenceDragPreview(
   }
   return (delta: number) => {
     for (const update of updates) update(delta);
+    repaint?.();
   };
 }

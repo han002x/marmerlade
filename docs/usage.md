@@ -266,7 +266,7 @@ survive reloads. Reset Custom from any preset to start again.
 | `⇧E` | Page tab: switch between Edit and Read (flowchart) |
 | `F` | Fold / unfold the selected group (or the sheet a selected node sits on) |
 | `G` | Fold all groups, or unfold all when every group is folded |
-| `Ctrl/⌘G` | Group selected nodes, or ungroup a selected group or all of its children. A group with a label, links, connections, or styling remains as a node. |
+| `B` | Group selected nodes, or ungroup a selected group or all of its children. A group with a label, links, connections, or styling remains as a node. |
 | `[` / `]` | Fold / unfold one level |
 | `P` | Play / pause the flow |
 | `,` / `.` | Step the flow back / forward |

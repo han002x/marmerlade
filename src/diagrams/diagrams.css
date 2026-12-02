@@ -81,6 +81,7 @@
   padding: 5px 0 5px 8px;
 }
 .diagram-entity {
+  contain: layout size;
   height: 100%;
   width: 100%;
   display: flex;
@@ -146,30 +147,31 @@
   outline-offset: 2px;
 }
 .diagram-preview {
-  flex: 1;
-  min-height: 0;
-  position: relative;
+  contain: layout size;
+  position: absolute;
+  left: 0;
+  transform-origin: top left;
   overflow: hidden;
-  padding: 22px;
   cursor: pointer;
 }
 .diagram-preview > p {
   font: 13px var(--mf-ui-font);
   color: var(--mf-muted);
 }
-.diagram-preview > div:not(.react-flow):not(.flow-preview-container) {
-  position: absolute;
-  inset: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
+.diagram-preview * {
+  pointer-events: none !important;
 }
-.diagram-preview > div:not(.react-flow):not(.flow-preview-container) svg {
+.diagram-sequence-preview {
+  position: absolute;
+}
+.diagram-sequence-preview svg {
+  display: block;
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
+  max-width: none !important;
+}
+.diagram-board > .react-flow > .react-flow__renderer > .react-flow__pane > .react-flow__viewport > .react-flow__nodes > .react-flow__node {
+  transition: none;
 }
 .diagram-preview svg :is(g.node, g.rough-node).is-hovered :is(rect, path, polygon, circle, ellipse) {
   stroke: var(--mf-accent) !important;
@@ -185,6 +187,7 @@
   fill: var(--mf-accent) !important;
 }
 .diagram-editor {
+  contain: layout size;
   position: absolute;
   z-index: 3;
   pointer-events: auto;

@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
-import { useWorkspaceZoom } from '../diagrams/useWorkspaceZoom';
+import { useFrameViewport, type FrameView } from '../diagrams/frameViewport';
+import { useSvgInstance } from '../mermaid/svgInstance';
 import { showDeck, showPage, useDock } from '../dock';
 import {
   memo,
@@ -24,7 +25,6 @@ import {
   useConnection,
   MiniMap,
   ReactFlow,
-  ViewportPortal,
   useReactFlow,
   useViewport,
   type Node,
@@ -32,6 +32,7 @@ import {
   type XYPosition,
 } from '@xyflow/react';
 import { Icon } from '../components/Icon';
+import { CanvasViewportPortal } from '../components/CanvasViewportPortal';
 import { SideHandles } from '../components/SideHandles';
 import { PageButton } from '../components/PageButton';
 import { DeckButton } from '../components/DeckButton';
@@ -51,7 +52,7 @@ import { insertElement } from './insertion';
 import { sequenceDragPreview } from './dragPreview';
 import { bindSelection, summary } from './selection';
 import { RailProperties, type PropertyFocus } from './RailProperties';
-import { applySequenceStyles } from './applyStyles';
+import { applySequenceStyles, resetSequenceStyles } from './applyStyles';
 import { addMessageTraces } from './messageTraces';
 import { actorKey, statementKey } from './styleMap';
 import { StyleFields } from '../components/StylePanel';
@@ -95,7 +96,7 @@ interface Props {
   placementKind?: string;
   onPlace: (kind: string, at: number, selected: Statement[], actor?: string) => void;
   onInsert: (build: () => CanvasEdit) => void;
-  workspaceZoom?: number;
+  frame?: FrameView;
   svg: string;
   source: string;
   rows: Statement[];
@@ -125,7 +126,8 @@ interface Props {
 }
 
 const Drawing = memo(function Drawing({ svg }: { svg: string }) {
-  return <div className="sq-drawing" dangerouslySetInnerHTML={{ __html: svg }} />;
+  const drawing = useSvgInstance(svg);
+  return <div className="sq-drawing" dangerouslySetInnerHTML={{ __html: drawing }} />;
 });
 function Hit({ id, data, dragging, isConnectable }: NodeProps<HitNode>) {
   const target = useConnection((c) => c.inProgress && c.toNode?.id === id && c.isValid);
@@ -168,7 +170,7 @@ export default function SequenceCanvas({
   placementKind,
   onPlace,
   onInsert,
-  workspaceZoom,
+  frame,
   svg,
   source,
   rows,
@@ -194,7 +196,7 @@ export default function SequenceCanvas({
   const root = useRef<HTMLDivElement>(null);
   const { setViewport, screenToFlowPosition } = useReactFlow();
   const viewport = useViewport();
-  useWorkspaceZoom(workspaceZoom);
+  const workspaceZoom = frame?.workspaceZoom;
   const appearance = activeAppearance(useAppearance());
   const [geometry, setGeometry] = useState<{
     source: string;
@@ -207,6 +209,7 @@ export default function SequenceCanvas({
     box: emptyBox,
     targets: new Map(),
   });
+  const frameViewport = useFrameViewport(frame, svg && geometry.source === source ? geometry.box : undefined);
   const [drag, setDrag] = useState<{ id: string; position: XYPosition } | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [placementGuide, setPlacementGuide] = useState<{
@@ -231,6 +234,9 @@ export default function SequenceCanvas({
   const inlineEntry = useRef<HTMLElement | SVGElement | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
 
+  const sequenceStyles = useDiagram((s) => s.sequenceStyles);
+  const updateSequenceStyle = useDiagram((s) => s.updateSequenceStyle);
+  const traceCleanup = useRef<(() => void) | undefined>(undefined);
   const [group, setGroup] = useState<string[]>();
   const marquee = useRef(false);
   const fit = useCallback(
@@ -257,7 +263,10 @@ export default function SequenceCanvas({
       hasFitted.current = false;
       return;
     }
+    traceCleanup.current?.();
+    resetSequenceStyles(drawing);
     bindSelection(drawing, rows);
+    applySequenceStyles(drawing, rows, sequenceStyles);
     const view = drawing.viewBox.baseVal;
     const box = {
       x: view.x,
@@ -296,6 +305,7 @@ export default function SequenceCanvas({
         position: { x: p.x - (width - (q.x - p.x)) / 2, y: p.y },
         width,
         height,
+        measured: { width, height },
         ariaLabel,
       });
     }
@@ -360,21 +370,14 @@ export default function SequenceCanvas({
       element.setAttribute('aria-label', summary(row));
     }
     setGeometry({ source, nodes, box, targets });
+    traceCleanup.current = messageSteps?.size ? addMessageTraces(drawing, messageSteps) : undefined;
     if (!hasFitted.current) {
       hasFitted.current = true;
-      fit(box);
+      if (!frame) fit(box);
     }
-  }, [portal, svg, rows, source, fit, diagramId]);
+  }, [portal, svg, rows, source, fit, diagramId, Boolean(frame), sequenceStyles, messageSteps]);
 
-  const sequenceStyles = useDiagram((s) => s.sequenceStyles);
-  const updateSequenceStyle = useDiagram((s) => s.updateSequenceStyle);
-  // After binding, so the drawing's elements already carry their statements.
-  useLayoutEffect(() => {
-    const drawing = portal?.querySelector('svg');
-    if (!drawing) return;
-    applySequenceStyles(drawing, rows, sequenceStyles);
-    if (messageSteps?.size) return addMessageTraces(drawing, messageSteps);
-  }, [portal, svg, rows, sequenceStyles, messageSteps]);
+  useLayoutEffect(() => () => traceCleanup.current?.(), []);
 
   const inlinePoint = editor?.point;
   useEffect(() => {
@@ -473,7 +476,7 @@ export default function SequenceCanvas({
           tool === 'select' &&
           !n.data.footer &&
           ['Participant', 'message'].includes(n.data.kind) &&
-          !editor,
+          !editor && (!group || group.length <= 1),
         connectable: canEdit && !placementKind && !n.data.footer && tool !== 'participant' && !editor,
         ...(drag?.id === n.id && { position: drag.position, dragging: true }),
       })),
@@ -883,6 +886,8 @@ export default function SequenceCanvas({
       }}
     >
       <ReactFlow<HitNode>
+        id={diagramId ? `sequence-${diagramId}` : "sequence-editor"}
+        {...frameViewport}
         nodes={nodes}
         edges={[]}
         nodeTypes={nodeTypes}
@@ -896,14 +901,15 @@ export default function SequenceCanvas({
           if (tool === 'select' && !placementKind && (e.target as Element).classList.contains('react-flow__pane'))
             fit(geometry.box);
         }}
-        minZoom={0.05}
-        maxZoom={8}
+        minZoom={0.05 * (workspaceZoom ?? 1)}
+        maxZoom={Math.max(8, workspaceZoom ?? 1)}
         panOnDrag={workspaceZoom ? false : [1, 2]}
         panActivationKeyCode={workspaceZoom ? null : 'Space'}
         zoomOnScroll={!workspaceZoom}
         zoomOnPinch={!workspaceZoom}
         zoomActivationKeyCode={workspaceZoom ? null : undefined}
         preventScrolling={!workspaceZoom}
+        autoPanOnNodeFocus={!workspaceZoom}
         autoPanOnNodeDrag={!workspaceZoom}
         autoPanOnConnect={!workspaceZoom}
         onSelectionStart={() => {
@@ -967,7 +973,11 @@ export default function SequenceCanvas({
         }}
         onNodeDragStart={(_, n) => {
           const drawing = portal?.querySelector('svg');
-          if (drawing) previewDrag.current = sequenceDragPreview(drawing, rows, n.data.actor, n.data.start);
+          if (drawing) previewDrag.current = sequenceDragPreview(drawing, rows, n.data.actor, n.data.start, () => {
+            traceCleanup.current?.();
+            applySequenceStyles(drawing, rows, sequenceStyles);
+            traceCleanup.current = messageSteps?.size ? addMessageTraces(drawing, messageSteps) : undefined;
+          });
         }}
         onNodeDrag={(_, n) => {
           const old = geometry.nodes.find((x) => x.id === n.id);
@@ -1009,7 +1019,7 @@ export default function SequenceCanvas({
           }
         }}
       >
-        <ViewportPortal>
+        <CanvasViewportPortal>
           <div
             className={'sq-artboard' + (previewSvg ? ' is-replaced' : '')}
             ref={setPortal}
@@ -1065,9 +1075,9 @@ export default function SequenceCanvas({
               <Drawing svg={previewSvg} />
             </div>
           )}
-        </ViewportPortal>
+        </CanvasViewportPortal>
         {placementGuide && !previewSvg && (
-          <ViewportPortal>
+          <CanvasViewportPortal>
             <svg className="sq-placement-guide" style={{ overflow: 'visible' }} aria-hidden="true">
               <path
                 d={
@@ -1081,10 +1091,10 @@ export default function SequenceCanvas({
                 <circle cx={placementGuide.lane} cy={placementGuide.point.y} r="6" />
               )}
             </svg>
-          </ViewportPortal>
+          </CanvasViewportPortal>
         )}
         {tool === 'message' && sender && pointer && !previewSvg && (
-          <ViewportPortal>
+          <CanvasViewportPortal>
             <svg className="sq-placement-guide sq-message-guide" style={{ overflow: 'visible' }} aria-hidden="true">
               {(() => {
                 const from = actors.find((node) => node.data.actor === sender);
@@ -1097,7 +1107,7 @@ export default function SequenceCanvas({
                 );
               })()}
             </svg>
-          </ViewportPortal>
+          </CanvasViewportPortal>
         )}
         {!workspaceZoom && (
           <>

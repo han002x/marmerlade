@@ -32,6 +32,7 @@ const entityBase = {
   title: z.string(),
   position: z.object({ x: z.number(), y: z.number() }),
   size: z.object({ width: z.number().min(400), height: z.number().min(300) }),
+  camera: z.object({ center: point, zoom: z.number().positive(), width: z.number().positive(), height: z.number().positive() }).optional(),
 };
 export const diagramEntitySchema = z.discriminatedUnion('kind', [
   z.object({

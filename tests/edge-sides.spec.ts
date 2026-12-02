@@ -66,11 +66,15 @@ test("dragging an end's grip pins a side or moves it to another node", async ({ 
 
   // the target grip onto Beta's bottom handle
   const b = await boxOf(page, 'Beta');
-  await page.mouse.move(end.x, end.y);
+  const targetGrip = page.locator('.react-flow__edgeupdater-target');
+  const grip = await targetGrip.boundingBox();
+  if (!grip) throw new Error('Missing target grip');
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height + 20, { steps: 6 });
   await page.mouse.move(b.x + b.width / 2, b.y + b.height, { steps: 4 });
   await page.mouse.up();
+  await expect(page.locator('.react-flow__edge')).toHaveClass(/mf-pin-target/);
   const pinned = await ends(page);
   expect(await boxOf(page, 'Beta')).toEqual(b); // the grip moved, not the node
   near(pinned.end.x, b.x + b.width / 2);
@@ -79,11 +83,14 @@ test("dragging an end's grip pins a side or moves it to another node", async ({ 
   // then onto Gamma's top handle: the edge now runs Alpha → Gamma
   await page.mouse.click((pinned.start.x + pinned.end.x) / 2, (pinned.start.y + pinned.end.y) / 2);
   const c = await boxOf(page, 'Gamma');
-  await page.mouse.move(pinned.end.x, pinned.end.y);
+  const movedGrip = await targetGrip.boundingBox();
+  if (!movedGrip) throw new Error('Missing target grip');
+  await page.mouse.move(movedGrip.x + movedGrip.width / 2, movedGrip.y + movedGrip.height / 2);
   await page.mouse.down();
   await page.mouse.move(c.x + c.width / 2, c.y - 20, { steps: 6 });
   await page.mouse.move(c.x + c.width / 2, c.y, { steps: 4 });
   await page.mouse.up();
+  await expect(page.locator('.react-flow__edge')).toHaveAttribute('aria-label', 'Edge from a to c');
   const moved = await ends(page);
   expect(await boxOf(page, 'Gamma')).toEqual(c);
   expect(await boxOf(page, 'Beta')).toEqual(b);

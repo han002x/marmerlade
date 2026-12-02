@@ -59,6 +59,44 @@
                       "height"
                     ]
                   },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "center": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      },
+                      "zoom": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "center",
+                      "zoom",
+                      "width",
+                      "height"
+                    ]
+                  },
                   "kind": {
                     "type": "string",
                     "const": "flowchart"
@@ -582,6 +620,44 @@
                       }
                     },
                     "required": [
+                      "width",
+                      "height"
+                    ]
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "center": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      },
+                      "zoom": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "center",
+                      "zoom",
                       "width",
                       "height"
                     ]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { boundsOf, resizeHandles, resizeSelection, type Guide, type ResizeHandle } from '../canvasTransform';
 import type { Rect } from '../fold';
@@ -28,15 +29,22 @@ export function NodeTransforms({ nodes, selected, preview, moveGuides, onPreview
   const canDrag = useStore((s) => s.nodesDraggable);
   const { screenToFlowPosition } = useReactFlow();
   const gesture = useRef<Gesture | null>(null);
+  const previewFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(previewFrame.current), []);
   const inactive = disabled || !canDrag;
 
   useEffect(() => {
     const active = gesture.current;
-    if (active && (inactive || selected !== active.selection || onCommit !== active.commit)) {
+    if (active && (inactive || selected.length !== active.selection.length || selected.some((id) => !active.selection.includes(id))
+      || [...active.geometry.selected].some(([id, rect]) => {
+        const current = nodes.get(id);
+        return !current || current.x !== rect.x || current.y !== rect.y || current.width !== rect.width || current.height !== rect.height;
+      }))) {
       gesture.current = null;
+      cancelAnimationFrame(previewFrame.current);
       onPreview(null);
     }
-  }, [inactive, selected, onCommit, onPreview]);
+  }, [inactive, selected, nodes, onPreview]);
 
   const members = new Map<string, Rect>();
   for (const id of selected) {
@@ -73,6 +81,7 @@ export function NodeTransforms({ nodes, selected, preview, moveGuides, onPreview
     const active = gesture.current;
     if (active?.pointerId !== e.pointerId) return;
     gesture.current = null;
+    cancelAnimationFrame(previewFrame.current);
     onPreview(null);
     if (commit) active.commit(update(e, active).rects);
   };
@@ -98,7 +107,12 @@ export function NodeTransforms({ nodes, selected, preview, moveGuides, onPreview
               onPointerDown={(e) => begin(e, handle)}
               onPointerMove={(e) => {
                 const active = gesture.current;
-                if (active?.pointerId === e.pointerId) onPreview(update(e, active));
+                if (active?.pointerId !== e.pointerId) return;
+                const next = update(e, active);
+                cancelAnimationFrame(previewFrame.current);
+                previewFrame.current = requestAnimationFrame(() => {
+                  if (gesture.current === active) flushSync(() => onPreview(next));
+                });
               }}
               onPointerUp={(e) => end(e, true)}
               onPointerCancel={(e) => end(e, false)}
@@ -106,6 +120,7 @@ export function NodeTransforms({ nodes, selected, preview, moveGuides, onPreview
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && gesture.current) {
                   gesture.current = null;
+                  cancelAnimationFrame(previewFrame.current);
                   onPreview(null);
                   e.stopPropagation();
                   return;

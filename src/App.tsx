@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom';
 import type { EditorSlots } from './diagrams/editorSlots';
 import DiagramBoard from './diagrams/DiagramBoard';
-import { embeddedFitOptions, useEmbeddedFit, useWorkspaceZoom } from './diagrams/useWorkspaceZoom';
+import { embeddedFitOptions, useFrameBounds, useFrameViewport } from './diagrams/frameViewport';
+import { staggerLabels, useFlowSizes } from './diagrams/flowGeometry';
 import { ToolButton } from './components/ToolButton';
 import { ExportMenu, type ExportFormat } from './components/ExportMenu';
 import { Activity, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,6 +39,9 @@ import { NodeTransforms, type ResizePreview } from './components/NodeTransforms'
 import { boundsOf, snapMove, type Guide } from './canvasTransform';
 import {
   childrenOf,
+  translateGraph,
+  descendants,
+  type Rect,
   groupOrigin,
   groupPlan,
   ungroupTarget,
@@ -48,7 +52,7 @@ import {
   visibleGraph,
 } from './fold';
 import { setFoldSizes, settleFoldMotion, useFoldMotion } from './foldMotion';
-import { GHOST_SIZE, IMAGE_LABEL_SPACE, nodeSize, sizeFor } from './layout';
+import { GHOST_SIZE, IMAGE_LABEL_SPACE, sizeFor } from './layout';
 import { DiagramEdge } from './components/DiagramEdge';
 import { JoinPreview } from './components/JoinPreview';
 import { MermaidPanel } from './components/MermaidPanel';
@@ -84,14 +88,6 @@ const nodeTypes: NodeTypes = { diagram: DiagramNode, ghost: GhostNode, sheet: Sh
 
 const SHEET_PREFIX = '__sheet__';
 
-/** Measured node sizes as one string, so the canvas re-renders only on change. */
-const sizeKeySelector = (s: { nodeLookup: Map<string, { type?: string; width?: number; measured: { width?: number; height?: number } }> }) => {
-  let key = '';
-  for (const [id, n] of s.nodeLookup) {
-    if (n.type === 'diagram' && n.width === undefined && n.measured.width) key += `${id}|${n.measured.width}|${n.measured.height}\n`;
-  }
-  return key;
-};
 const edgeTypes: EdgeTypes = { diagram: DiagramEdge };
 
 /** half the rendered size of a freshly placed node (see `.mf-place-ghost`) */
@@ -117,10 +113,13 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
   setExporting: (format: ExportFormat | null) => void;
   welcome: boolean;
 }) {
-  const nodes = useDiagram((s) => s.nodes);
-  const edges = useDiagram((s) => s.edges);
+  const storedNodes = useDiagram((s) => s.nodes);
+  const storedEdges = useDiagram((s) => s.edges);
+  const [dragGraph, setDragGraph] = useState<ReturnType<typeof translateGraph> | null>(null);
+  const nodes = dragGraph?.nodes ?? storedNodes;
+  const edges = dragGraph?.edges ?? storedEdges;
   const addNode = useDiagram((s) => s.addNode);
-  const moveNode = useDiagram((s) => s.moveNode);
+  const moveNodes = useDiagram((s) => s.moveNodes);
   const removeNode = useDiagram((s) => s.removeNode);
   const removeEdge = useDiagram((s) => s.removeEdge);
   const connect = useDiagram((s) => s.connect);
@@ -131,8 +130,9 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
   const insertion = useDiagram((s) => s.insertion);
   const undo = useDiagram((s) => s.undo);
   const { fitView, screenToFlowPosition, getZoom, setViewport } = useReactFlow();
-  useWorkspaceZoom(slots?.workspaceZoom);
-  useEmbeddedFit(slots ? embeddedFitOptions(slots.workspaceZoom) : undefined, slots?.importFit);
+  const frameBounds = useFrameBounds(Boolean(slots && !slots.frame.camera.current));
+  const frameViewport = useFrameViewport(slots?.frame, frameBounds, storedNodes.length === 0);
+  const saveView = slots?.saveView;
   const embedded = Boolean(slots);
   const canvasRef = useRef<HTMLDivElement>(null);
   const flowStore = useStoreApi();
@@ -266,10 +266,10 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     (direction: 'TB' | 'LR') => {
       // lay out as the preview draws it, then frame the result once it commits
       void tidyAsPreview(direction).then(() =>
-        window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 300 })),
+        window.requestAnimationFrame(() => void fitView({ padding: 0.2, duration: 300 }).then(() => saveView?.())),
       );
     },
-    [fitView],
+    [fitView, saveView],
   );
 
   // Export an animated GIF of the whole diagram: frame it, drop the live
@@ -352,7 +352,8 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     const graph = visibleGraph(nodes, ordered);
     const endOf = (id: string) => (offscreen.has(id) ? SHEET_PREFIX + id : id);
     const placed = graph.placed.map((e) => ({ ...e, source: endOf(e.source), target: endOf(e.target) }));
-    return { direct: graph.direct, placed, folded: graph.folded, endOf };
+    const folded = graph.folded.map((e) => ({ ...e, source: endOf(e.source), target: endOf(e.target) }));
+    return { direct: graph.direct, placed, folded, endOf };
   }, [nodes, edges, offscreen, flowDraft]);
 
   // the order the sequenced flow travels them
@@ -380,29 +381,28 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     }
   }, [foldPhase, foldAnchor, updateNodeInternals]);
   const [resizePreview, setResizePreview] = useState<ResizePreview | null>(null);
-  const commitResize = useCallback((rects: ResizePreview['rects']) => useDiagram.getState().resizeNodes(nodes, rects), [nodes]);
+  const importFit = slots?.importFit;
+  const lastImport = useRef(importFit);
+  useEffect(() => {
+    if (lastImport.current === importFit) return;
+    lastImport.current = importFit;
+    if (!slots || !importFit) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        void fitView(embeddedFitOptions(slots.frame.workspaceZoom)).then(() => saveView?.());
+      });
+    });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [importFit, fitView, saveView, slots?.frame.workspaceZoom]);
+  const commitResize = useCallback((rects: ResizePreview['rects']) => {
+    useDiagram.getState().resizeNodes(storedNodes, rects);
+    if (rects.size) saveView?.();
+  }, [storedNodes, saveView]);
   const [moveGuides, setMoveGuides] = useState<Guide[] | null>(null);
-  const draggingNodes = useRef(false);
+  const dragGesture = useRef<{ before: DNode[]; rects: Map<string, Rect> } | null>(null);
 
-  // Measured node sizes, kept across renders. The canvas is controlled, so
-  // React Flow only remembers a size if we hand it back on the node; without
-  // this, rebuilding nodes would drop sizes and the sheets would never settle.
-  const sizeCache = useRef(new Map<string, { width: number; height: number }>());
-  const sizeKey = useStore(sizeKeySelector);
-  const sizesVersion = useMemo(() => {
-    for (const line of sizeKey.split('\n')) {
-      const [id, w, h] = line.split('|');
-      if (id) sizeCache.current.set(id, { width: Number(w), height: Number(h) });
-    }
-    let v = '';
-    for (const [id, z] of sizeCache.current) v += `${id}|${z.width}|${z.height}\n`;
-    return v;
-  }, [sizeKey]);
-  const sizeOf = useMemo(() => {
-    const measured = new Map(sizeCache.current);
-    return (n: DNode) => n.size ?? measured.get(n.id) ?? nodeSize(n);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizesVersion]);
+  const { measured, sizeOf } = useFlowSizes();
   useEffect(() => setFoldSizes(sizeOf), [sizeOf]);
 
   const positionOf = useMemo(() => {
@@ -432,6 +432,15 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
 
   const nodeRects = useMemo(() => new Map(nodes.filter((n) => !offscreen.has(n.id))
     .map((n) => [n.id, { ...positionOf(n), ...sizeOf(n) }])), [nodes, offscreen, positionOf, sizeOf]);
+  const transformIds = useMemo(() => {
+    const kids = childrenOf(nodes);
+    const result = new Set<string>();
+    for (const id of selected) {
+      if (nodeRects.has(id)) result.add(id);
+      else for (const child of descendants(id, kids)) if (nodeRects.has(child)) result.add(child);
+    }
+    return [...result];
+  }, [selected, nodes, nodeRects]);
   const previewRects = resizePreview?.rects;
 
   const nodeCache = useRef(new Map<string, Node<NodeData>>());
@@ -454,7 +463,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         type: 'diagram',
         position: preview ? { x: preview.x, y: preview.y } : positionOf(n),
         ...size,
-        measured: size ?? sizeCache.current.get(n.id),
+        measured: size ?? measured.get(n.id),
         className: foldAnchor.has(n.id)
           ? motionClass
           : foldPhase && cards.has(n.id)
@@ -474,7 +483,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       };
     });
     return reuse(nodeCache.current, list);
-  }, [nodes, offscreen, isGroup, positionOf, foldPhase, foldAnchor, selected, flow, previewRects]);
+  }, [nodes, offscreen, isGroup, positionOf, foldPhase, foldAnchor, selected, flow, previewRects, measured]);
 
   // a sheet of paper behind every unfolded group, under edges and nodes
   const sheetNodes: Node<SheetData>[] = useMemo(() => {
@@ -664,7 +673,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
           type: 'diagram',
           selected: isSelected,
           reconnectable: isSelected,
-          zIndex: 0,
+          zIndex: isSelected ? 1 : 0,
           source: e.source,
           target: e.target,
           ...(route
@@ -693,84 +702,76 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
           flowName: flowOrdering ? `${nodeName(f.source)} to ${nodeName(f.target)}` : undefined },
       })),
     ];
-    // Connections in either direction can share the same midpoint. Give their
-    // visible labels separate rows, including the count on a folded connection.
-    const labelGroups = new Map<string, Edge[]>();
-    for (const edge of renderedEdges) {
-      if (edge.data?.preview || (!edge.label && !(edge.data?.folded && Number(edge.data.count) > 1) && !(flowOrdering && edge.data?.flowBadgeStep !== undefined))) continue;
-      const key = JSON.stringify([edge.source, edge.target].sort());
-      const group = labelGroups.get(key) ?? [];
-      group.push(edge);
-      labelGroups.set(key, group);
-    }
-    for (const group of labelGroups.values()) {
-      if (group.length < 2) continue;
-      group.forEach((edge, index) => {
-        edge.data = { ...edge.data, labelOffsetY: (index - (group.length - 1) / 2) * (flowOrdering ? 56 : 32) };
-      });
-    }
+    staggerLabels(renderedEdges, flowOrdering);
     return reuse(edgeCache.current, renderedEdges);
   }, [shown, flow, flowOrdering, edges, nodes, ghostNode, insertion, selectedEdges, rfNodesWithGhost, direction, previewRects]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       let nextSel: string[] | null = null;
-      const dragging = changes.some((c) => c.type === 'position' && c.dragging && nodeRects.has(c.id));
-      let snap: ReturnType<typeof snapMove> | undefined;
-      if (!foldPhase && (dragging || draggingNodes.current)) {
-        const positions = new Map(changes.flatMap((c) => c.type === 'position' && c.position ? [[c.id, c.position]] : []));
-        const moving = [];
-        const others = [];
-        for (const [id, rect] of nodeRects) {
-          const position = positions.get(id);
-          if (position) moving.push({ ...rect, ...position });
-          else others.push(rect);
-        }
-        const bounds = boundsOf(moving);
-        if (bounds) {
-          snap = snapMove(bounds, others, getZoom());
-          draggingNodes.current = dragging;
-          setMoveGuides(dragging ? snap.guides : null);
-        }
-      }
-      for (const c of changes) {
-        if ('id' in c && c.id === GHOST_ID) continue;
-        if ('id' in c && c.id.startsWith(SHEET_PREFIX)) {
-          if (c.type === 'position' && c.position) {
-            const sheet = sheetNodes.find((n) => n.id === c.id);
-            const current = useDiagram.getState().nodes;
-            const groupId = c.id.slice(SHEET_PREFIX.length);
-            const origin = groupOrigin(groupId, current, childrenOf(current));
-            if (sheet && origin) {
-              moveNode(groupId, {
-                x: origin.x + c.position.x - sheet.position.x,
-                y: origin.y + c.position.y - sheet.position.y,
-              });
-            }
-          } else if (c.type === 'select') {
-            const groupId = c.id.slice(SHEET_PREFIX.length);
-            const base: string[] = nextSel ?? useDiagram.getState().selectedNodeIds;
-            nextSel = c.selected
-              ? [...new Set([...base, groupId])]
-              : base.filter((id) => id !== groupId);
+      const positions = changes.flatMap((change) =>
+        change.type === 'position' && change.position && change.id !== GHOST_ID
+          ? [{ id: change.id, position: change.position, dragging: change.dragging }]
+          : []);
+      if (positions.length && !foldPhase) {
+        const dragging = positions.some((item) => item.dragging);
+        const gesture = dragGesture.current ?? {
+          before: useDiagram.getState().nodes,
+          rects: new Map([
+            ...nodeRects,
+            ...sheetNodes.map((sheet): [string, Rect] => [sheet.id, { ...sheet.position, width: sheet.data.width, height: sheet.data.height }]),
+          ]),
+        };
+        const kids = childrenOf(gesture.before);
+        const realId = (id: string) => id.startsWith(SHEET_PREFIX) ? id.slice(SHEET_PREFIX.length) : id;
+        const moving = new Set(positions.map((item) => realId(item.id)));
+        for (const id of [...moving]) for (const child of descendants(id, kids)) moving.add(child);
+        const movingRects = positions.flatMap((item) => {
+          const rect = gesture.rects.get(item.id);
+          return rect ? [{ ...rect, ...item.position }] : [];
+        });
+        const ancestors = new Set<string>();
+        const byId = new Map(gesture.before.map((item) => [item.id, item]));
+        for (const node of gesture.before) {
+          if (!moving.has(node.id)) continue;
+          let parent = node.parentId;
+          while (parent) {
+            ancestors.add(parent);
+            parent = byId.get(parent)?.parentId ?? null;
           }
-          continue;
         }
-        if (c.type === 'position' && c.position) {
-          const offset = nodeRects.has(c.id) ? snap?.offset : undefined;
-          moveNode(c.id, offset ? { x: c.position.x + offset.x, y: c.position.y + offset.y } : c.position);
-        } else if (c.type === 'select') {
-          const base: string[] = nextSel ?? useDiagram.getState().selectedNodeIds;
-          nextSel = c.selected
-            ? [...new Set([...base, c.id])]
-            : base.filter((id: string) => id !== c.id);
+        const others = [...gesture.rects]
+          .filter(([id]) => !moving.has(realId(id)) && !(id.startsWith(SHEET_PREFIX) && ancestors.has(realId(id))))
+          .map(([, rect]) => rect);
+        const bounds = boundsOf(movingRects);
+        const snap = bounds && (dragging || dragGesture.current)
+          ? snapMove(bounds, others, getZoom()) : undefined;
+        const offset = snap?.offset ?? { x: 0, y: 0 };
+        const deltas = new Map(positions.flatMap((item) => {
+          const rect = gesture.rects.get(item.id);
+          return rect ? [[realId(item.id), { x: item.position.x - rect.x + offset.x, y: item.position.y - rect.y + offset.y }] as const] : [];
+        }));
+        if (dragging) {
+          dragGesture.current = gesture;
+          setMoveGuides(snap?.guides ?? []);
+          setDragGraph(translateGraph(gesture.before, useDiagram.getState().edges, deltas));
+        } else {
+          dragGesture.current = null;
+          setMoveGuides(null);
+          setDragGraph(null);
+          moveNodes(gesture.before, deltas);
+          saveView?.();
         }
       }
-      if (nextSel) {
-        setSelection(nextSel, useDiagram.getState().selectedEdgeIds);
+      for (const change of changes) {
+        if (change.type !== 'select' || change.id === GHOST_ID) continue;
+        const id = change.id.startsWith(SHEET_PREFIX) ? change.id.slice(SHEET_PREFIX.length) : change.id;
+        const base: string[] = nextSel ?? useDiagram.getState().selectedNodeIds;
+        nextSel = change.selected ? [...new Set([...base, id])] : base.filter((item) => item !== id);
       }
+      if (nextSel) setSelection(nextSel, useDiagram.getState().selectedEdgeIds);
     },
-    [moveNode, setSelection, sheetNodes, nodeRects, foldPhase, getZoom],
+    [moveNodes, setSelection, sheetNodes, nodeRects, foldPhase, getZoom, saveView],
   );
 
   const onEdgesChange = useCallback(
@@ -861,9 +862,10 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       const flow = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       const half = placeHalf(pending);
       addNode(pending.shape, { x: flow.x - half.x, y: flow.y - half.y }, pending);
+      saveView?.();
       cancelPending();
     },
-    [pending, screenToFlowPosition, addNode, cancelPending],
+    [pending, screenToFlowPosition, addNode, cancelPending, saveView],
   );
 
   const deleteSelected = useCallback(() => {
@@ -891,7 +893,8 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     else fold(ids.filter((id) => !byId.get(id)?.collapsed));
   }, [fold, unfold]);
 
-  const groupAction = useMemo(() => ungroupTarget(nodes, selected) ? 'ungroup' : groupPlan(nodes, selected)?.kind ?? null, [nodes, selected]);
+  const ungroupId = useMemo(() => ungroupTarget(nodes, selected), [nodes, selected]);
+  const groupAction = useMemo(() => ungroupId ? 'ungroup' : groupPlan(nodes, selected)?.kind ?? null, [nodes, selected, ungroupId]);
 
   const groupSelection = useCallback(() => {
     const { nodes: all, selectedNodeIds } = useDiagram.getState();
@@ -1003,7 +1006,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         { key: ']', run: () => foldLevel('unfold') },
         { key: ' ', run: onTogglePanel },
         { key: 'z', meta: true, run: undo },
-        { key: 'g', meta: true, run: groupSelection },
+        { key: 'b', run: groupSelection },
         { key: 'g', run: toggleAllGroups },
         { key: 'escape', run: cancelPending },
         { key: 'backspace', run: deleteSelected },
@@ -1158,8 +1161,9 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
     <div
       className={`mf-canvas${connecting ? ' is-connecting' : ''}${pending ? ' is-placing' : ''}${resizePreview || moveGuides ? ' is-transforming' : ''}`}
       onPointerDownCapture={() => {
-        if (!draggingNodes.current) return;
-        draggingNodes.current = false;
+        if (!dragGesture.current) return;
+        dragGesture.current = null;
+        setDragGraph(null);
         setMoveGuides(null);
       }}
       onPointerMove={(e) => {
@@ -1174,6 +1178,8 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       )}
       <FlowOrderEditContext.Provider value={flowOrderEditor}>
       <ReactFlow ref={canvasRef}
+        id={slots ? `editor-${slots.diagramId}` : "flowchart-editor"}
+        {...frameViewport}
         nodes={rfNodesWithGhost}
         edges={rfEdges}
         nodeTypes={nodeTypes}
@@ -1244,15 +1250,16 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
         zoomOnDoubleClick={!slots}
         zoomActivationKeyCode={slots ? null : undefined}
         preventScrolling={!slots}
+        autoPanOnNodeFocus={!slots}
         autoPanOnNodeDrag={!slots}
         autoPanOnConnect={!slots}
-        minZoom={slots ? embeddedFitOptions(slots.workspaceZoom).minZoom : undefined}
-        maxZoom={8}
+        minZoom={slots ? embeddedFitOptions(slots.frame.workspaceZoom).minZoom : undefined}
+        maxZoom={slots ? Math.max(8, slots.frame.workspaceZoom) : 8}
         fitView={!slots}
       >
         <NodeToolbar
           nodeId={selected.map(shown.endOf)}
-          isVisible={groupAction !== null || !!linkedDeck}
+          isVisible={!!single && !!linkedDeck}
           position={Position.Top}
           offset={30}
         >
@@ -1261,14 +1268,24 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
               saveForNavigation();
               window.location.hash = deckHref(linkedDeck.id, single.id, 1);
             }}><Icon name="play" size={14} /><span>{linkedDeck.title || 'Untitled deck'}</span></button>}
+          </div>
+        </NodeToolbar>
+        <NodeToolbar
+          nodeId={ungroupId ? shown.endOf(ungroupId) : selected.map(shown.endOf)}
+          isVisible={groupAction !== null}
+          position={Position.Left}
+          align="start"
+          offset={16}
+        >
+          <div className="mf-selbar mf-group-selbar">
             {groupAction && <button
               className={`mf-selbar-btn${groupAction === 'ungroup' ? ' mf-selbar-btn-compact' : ''}`}
-              title={`${groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}  ·  Ctrl/⌘G`}
+              title={`${groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}  ·  B`}
               onClick={groupSelection}
             >
               <Icon name="group" size={groupAction === 'ungroup' ? 12 : undefined} />
               <span>{groupAction === 'ungroup' ? 'Ungroup' : groupAction === 'join' ? 'Add to group' : 'Group'}</span>
-              <kbd className="mf-tool-key" aria-hidden="true">Ctrl/⌘G</kbd>
+              <kbd className="mf-tool-key" aria-hidden="true">B</kbd>
             </button>}
           </div>
         </NodeToolbar>
@@ -1285,7 +1302,7 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
       </ReactFlow>
       </FlowOrderEditContext.Provider>
 
-      <NodeTransforms nodes={nodeRects} selected={selected} preview={resizePreview} moveGuides={moveGuides ?? []}
+      <NodeTransforms nodes={nodeRects} selected={transformIds} preview={resizePreview} moveGuides={moveGuides ?? []}
         disabled={Boolean(pending || connecting || foldPhase || moveGuides)} onPreview={setResizePreview}
         onCommit={commitResize} />
 

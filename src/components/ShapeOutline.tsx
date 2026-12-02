@@ -10,23 +10,26 @@ import { dashArray } from '../style';
 import { roughOutline } from '../rough';
 
 /** Layout size of the element's parent (unaffected by canvas zoom). */
-function useParentSize(ref: React.RefObject<Element | null>) {
+function useParentSize(ref: React.RefObject<Element | null>, known?: { w: number; h: number }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
+    if (known) return;
     const parent = ref.current?.parentElement;
     if (!parent) return;
-    const read = () =>
-      setSize((s) =>
-        s && s.w === parent.clientWidth && s.h === parent.clientHeight
-          ? s
-          : { w: parent.clientWidth, h: parent.clientHeight },
-      );
+    const read = () => {
+      const next = { w: parent.clientWidth, h: parent.clientHeight };
+      setSize((s) => s && s.w === next.w && s.h === next.h ? s : next);
+    };
     read();
-    const ro = new ResizeObserver(read);
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    });
     ro.observe(parent);
-    return () => ro.disconnect();
-  }, [ref]);
-  return size;
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
+  }, [ref, Boolean(known)]);
+  return known ?? size;
 }
 
 /** Offsets of the pages stacked beneath a folded card. */
@@ -41,6 +44,7 @@ export function ShapeOutline({
   seed = 1,
   flowDash: flow,
   pages = false,
+  size: knownSize,
 }: {
   shape: NodeShape;
   /** an icon tile (its shape only picks the corners) */
@@ -53,10 +57,12 @@ export function ShapeOutline({
   flowDash?: string;
   /** a folded card: draw its folded pages stacked underneath */
   pages?: boolean;
+  /** Inner dimensions when the canvas already measured this node. */
+  size?: { w: number; h: number };
 }) {
   const STYLE_DEFAULTS = useStyleDefaults();
   const ref = useRef<SVGSVGElement>(null);
-  const size = useParentSize(ref);
+  const size = useParentSize(ref, knownSize);
   const sloppiness = style?.sloppiness ?? STYLE_DEFAULTS.sloppiness;
   const strokeStyle = style?.strokeStyle ?? STYLE_DEFAULTS.strokeStyle;
   const drawing = style?.animation === 'draw';

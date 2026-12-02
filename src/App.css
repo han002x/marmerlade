@@ -183,6 +183,9 @@
   padding: 0 11px 0 5px;
   font-size: 11px;
 }
+.mf-group-selbar {
+  margin-top: 3px;
+}
 
 /* ---- overflow (3-dot) menu ---------------------------------------------- */
 .mf-menu-wrap {
@@ -412,7 +415,7 @@ button.mf-flow-order-badge:hover,
 .react-flow__node.dragging {
   transition: none;
 }
-.mf-canvas.is-transforming .react-flow__node:is(.selected, .react-flow__node-sheet) {
+.mf-canvas.is-transforming :is(.react-flow__node, .mf-sheet) {
   transition: none;
 }
 
@@ -503,7 +506,6 @@ button.mf-flow-order-badge:hover,
 
 .mf-node.selected {
   border-color: var(--mf-accent);
-  border-width: 2px;
   box-shadow:
     0 0 0 2px var(--mf-accent),
     0 6px 20px var(--mf-shadow);
@@ -917,6 +919,7 @@ button.mf-flow-order-badge:hover,
   stroke-width: 2px;
   cursor: grab;
   filter: drop-shadow(0 1px 2px var(--mf-shadow));
+  pointer-events: all;
 }
 .react-flow__edge.mf-pin-source .react-flow__edgeupdater-source,
 .react-flow__edge.mf-pin-target .react-flow__edgeupdater-target {

@@ -10,7 +10,7 @@ const SHAPES = new Set(['rect', 'polygon', 'circle', 'ellipse', 'path', 'line', 
 const OWNER = '[data-statement],[data-sequence-actor]';
 
 /** Undo a previous `applySequenceStyles`, so styles can be re-applied to the same drawing. */
-function reset(svg: SVGSVGElement) {
+export function resetSequenceStyles(svg: SVGSVGElement) {
   for (const added of svg.querySelectorAll(`[${MARKER}],[${INK}]`)) added.remove();
   for (const el of svg.querySelectorAll(`[${SAVED}]`)) {
     const saved = JSON.parse(el.getAttribute(SAVED)!) as Record<string, string | null>;
@@ -203,7 +203,7 @@ function paint(svg: SVGSVGElement, owner: SVGElement, style: ElementStyle, kind:
  * Calling it again first restores the drawing, so it is safe to re-run on every change.
  */
 export function applySequenceStyles(svg: SVGSVGElement, rows: Statement[], styles: SequenceStyles | undefined) {
-  reset(svg);
+  resetSequenceStyles(svg);
   if (!styles || !Object.keys(styles).length) return;
   // Each participant has several drawn parts (header, lifeline, footer); seed each one apart.
   const drawn = new Map<string, number>();

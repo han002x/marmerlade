@@ -16,7 +16,6 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
-  ViewportPortal,
   useKeyPress,
   useReactFlow,
   useViewport,
@@ -29,6 +28,7 @@ import { useDiagram, workspaceDiagram } from '../store';
 import { diagramEntities, uniqueTitle } from '../diagramEntities';
 import type { DiagramEntity } from '../types';
 import { diagramSvg } from '../mermaid/svg';
+import { useSvgInstance } from '../mermaid/svgInstance';
 import { bindSelection } from '../sequence/selection';
 import { applySequenceStyles } from '../sequence/applyStyles';
 import { statements } from '../sequence/model';
@@ -41,8 +41,10 @@ import { Welcome } from '../components/Welcome';
 import { PasteSource } from '../components/PasteSource';
 import { DragPlacement } from '../components/DragPlacement';
 import { Icon } from '../components/Icon';
+import { CanvasViewportPortal } from '../components/CanvasViewportPortal';
 import { NodeTransforms, type ResizePreview } from '../components/NodeTransforms';
 import { boundsOf, snapMove, type Guide } from '../canvasTransform';
+import { same } from '../stable';
 import './diagrams.css';
 
 import { MermaidPanel, FlowchartSource } from '../components/MermaidPanel';
@@ -52,6 +54,7 @@ import { settleFoldMotion } from '../foldMotion';
 import { WorkspaceTree } from './WorkspaceTree';
 import { DiagramName } from './DiagramName';
 import { FlowPreview } from './FlowPreview';
+import { useFrameViewport, type FrameCamera, type FrameView } from './frameViewport';
 import { ToolbarMenu } from './ToolbarMenu';
 import type { EditorSlots, SequenceTarget } from './editorSlots';
 const SequenceEditor = lazy(() => import('../sequence/SequenceEditor'));
@@ -59,6 +62,7 @@ type EntityNode = Node<
   {
     entity: DiagramEntity;
     editing: boolean;
+    camera: FrameCamera;
     open: (id: string) => void;
     close: () => void;
     rename: (id: string, title: string) => void;
@@ -71,16 +75,40 @@ function titleScale(zoom: number, size: DiagramEntity['size']) {
   return Math.max(1, Math.min(1 / zoom, size.width / 168, size.height / 80));
 }
 
+const titleHeight = 40;
+function frameView(entity: DiagramEntity, workspaceZoom: number, camera: FrameCamera): FrameView {
+  return { width: entity.size.width, height: entity.size.height - titleHeight * titleScale(workspaceZoom, entity.size), frameHeight: entity.size.height, workspaceZoom, camera };
+}
+function frameStyle(frame: FrameView) {
+  return { width: frame.width * frame.workspaceZoom, height: frame.height * frame.workspaceZoom, transform: `scale(${1 / frame.workspaceZoom})` };
+}
+
+function SequencePreview({ svg, frame }: { svg: string; frame: FrameView }) {
+  const bounds = useMemo(() => {
+    const view = document.createElement('template');
+    view.innerHTML = svg;
+    const box = view.content.querySelector('svg')?.viewBox.baseVal;
+    return box && { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, [svg]);
+  const { viewport } = useFrameViewport(frame, bounds);
+  const drawing = useSvgInstance(svg);
+  return bounds && viewport && <div className="diagram-sequence-preview" style={{
+    left: viewport.x + bounds.x * viewport.zoom, top: viewport.y + bounds.y * viewport.zoom,
+    width: bounds.width * viewport.zoom, height: bounds.height * viewport.zoom,
+  }} dangerouslySetInnerHTML={{ __html: drawing }} />;
+}
+
 function DiagramFrame({ data }: NodeProps<EntityNode>) {
   const { entity, editing } = data;
   const { zoom } = useViewport();
   const scale = titleScale(zoom, entity.size);
+  const frame = frameView(entity, zoom, data.camera);
   const appearance = activeAppearance(useAppearance());
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
   const sequence = entity.kind === 'sequence' ? entity.source : undefined;
   useEffect(() => {
-    if (editing || !sequence) return;
+    if (!sequence) return;
     const abort = new AbortController();
     void diagramSvg(sequence, appearance).then(
       (value) => {
@@ -96,7 +124,7 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
     return () => {
       abort.abort();
     };
-  }, [sequence, appearance, editing]);
+  }, [sequence, appearance]);
   const preview = useRef<HTMLDivElement>(null);
   // Tag the drawn sequence elements with their source statements so hovering and clicking can find them,
   // then paint their styles. The preview is rebuilt when its editor closes, so this runs again then.
@@ -139,6 +167,7 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
         <div
           className="diagram-preview"
           ref={preview}
+          style={{ ...frameStyle(frame), top: frame.frameHeight - frame.height }}
           onPointerMove={(event) => {
             const frame = event.currentTarget;
             const hit = previewNodeAt(frame, event.clientX, event.clientY)?.els ?? [];
@@ -150,11 +179,11 @@ function DiagramFrame({ data }: NodeProps<EntityNode>) {
           }}
         >
           {entity.kind === 'flowchart' ? (
-            <FlowPreview entity={entity} />
+            <FlowPreview entity={entity} frame={frame} />
           ) : error ? (
             <p role="alert">{error}</p>
           ) : svg ? (
-            <div dangerouslySetInnerHTML={{ __html: svg }} />
+            <SequencePreview svg={svg} frame={frame} />
           ) : (
             <p>Click to edit this diagram</p>
           )}
@@ -253,6 +282,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   const [importFit, setImportFit] = useState(0);
   const frameImport = useCallback((id: string | null) => {
     if (!id || useDiagram.getState().activeDiagramId !== id) return;
+    cameras.current.set(id, { persisted: cameras.current.get(id)?.persisted });
     setImportFit((revision) => revision + 1);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (useDiagram.getState().activeDiagramId === id)
@@ -265,6 +295,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   const [placement, setPlacement] = useState<DiagramEntity['kind']>();
   const [cursor, setCursor] = useState<XYPosition>();
   const [dragPositions, setDragPositions] = useState<Map<string, XYPosition>>();
+  const draggingFrames = useRef(false);
   const [resizePreview, setResizePreview] = useState<ResizePreview | null>(null);
   const [moveGuides, setMoveGuides] = useState<Guide[]>([]);
   const displayEntities = entities.map((entity) => {
@@ -273,7 +304,22 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   });
   const opened = displayEntities.find((entity) => entity.id === active);
   const diagramRects = useMemo(() => new Map(entities.map((entity) => [entity.id, { ...entity.position, ...entity.size }])), [entities]);
-  const titleHeight = 40;
+  const cameras = useRef(new Map<string, FrameCamera>());
+  function cameraFor(entity: DiagramEntity) {
+    let camera = cameras.current.get(entity.id);
+    if (!camera) {
+      camera = { current: entity.camera, persisted: entity.camera };
+      cameras.current.set(entity.id, camera);
+    } else if (!same(entity.camera, camera.persisted)) {
+      camera.current = entity.camera;
+      camera.persisted = entity.camera;
+    }
+    return camera;
+  }
+  const withCamera = useCallback((entity: DiagramEntity): DiagramEntity => {
+    const camera = cameras.current.get(entity.id)?.current;
+    return camera && !same(camera, entity.camera) ? { ...entity, camera } : entity;
+  }, []);
   /** Where the dragged diagrams land once snapped to the edges and centres of the other diagrams. */
   function snapDrag(group: { id: string; position: XYPosition }[]) {
     const moving = group.flatMap((item) => {
@@ -290,6 +336,14 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   }
   const [expansion, setExpansion] = useState(new Map<string, boolean>());
   const [selection, setSelection] = useState<string[]>([]);
+  const [frontOrder, setFrontOrder] = useState<string[]>([]);
+  const zIndex = (id: string) => frontOrder.indexOf(id) + 1;
+  function raise(ids: string[]) {
+    setFrontOrder((previous) => [...previous.filter((id) => !ids.includes(id)), ...ids]);
+  }
+  useEffect(() => {
+    if (active) setFrontOrder((previous) => previous.at(-1) === active ? previous : [...previous.filter((id) => id !== active), active]);
+  }, [active]);
   const [history, setHistory] = useState<DiagramEntity[][]>([]);
   const file = useRef<HTMLInputElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -299,16 +353,23 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
 
   const setDiagrams = state.setDiagrams;
   const save = useCallback((next: DiagramEntity[]) => {
-    setHistory((past) => [...past.slice(-99), entities]);
-    setDiagrams(next);
-  }, [entities, setDiagrams]);
+    const previous = diagramEntities(workspaceDiagram(useDiagram.getState()));
+    setHistory((past) => [...past.slice(-99), previous.map(withCamera)]);
+    setDiagrams(next.map(withCamera));
+  }, [setDiagrams, withCamera]);
+  const saveView = useCallback(() => {
+    if (!active) return;
+    const latest = diagramEntities(workspaceDiagram(useDiagram.getState()));
+    const next = latest.map((entity) => entity.id === active ? withCamera(entity) : entity);
+    if (next.some((entity, index) => entity !== latest[index])) setDiagrams(next);
+  }, [active, withCamera, setDiagrams]);
   const commitResize = useCallback((rects: ResizePreview['rects']) => {
     if (!rects.size) return;
-    save(entities.map((entity) => {
+    save(diagramEntities(workspaceDiagram(useDiagram.getState())).map((entity) => {
       const rect = rects.get(entity.id);
       return rect ? { ...entity, position: { x: rect.x, y: rect.y }, size: { width: rect.width, height: rect.height } } : entity;
     }));
-  }, [entities, save]);
+  }, [save]);
   function rememberExpanded(id: string) {
     setExpansion((previous) => (previous.has(id) ? previous : new Map(previous).set(id, true)));
   }
@@ -320,6 +381,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
     useDock.setState({ page: null, deck: null });
     setSequenceTarget(undefined);
     setSelection([id]);
+    raise([id]);
     state.openDiagram(id);
     rememberExpanded(id);
   }
@@ -352,8 +414,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
     followNode(!initialized.current);
     initialized.current = true;
   }, [hash]);
-  function reveal(id: string, centre = false) {
-    const entity = entities.find((e) => e.id === id);
+  function reveal(entity: DiagramEntity | undefined, centre = false) {
     const area = board.current;
     if (!entity || !area) return;
     const x = viewport.x + entity.position.x * viewport.zoom;
@@ -381,14 +442,8 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   }
   function openFromTree(id: string) {
     open(id);
-    reveal(id);
+    reveal(entities.find((e) => e.id === id));
   }
-  const revealActive = useEffectEvent(() => {
-    if (active) reveal(active, entities.find((e) => e.id === active)?.kind === 'flowchart');
-  });
-  useEffect(() => {
-    revealActive();
-  }, [active]);
   function close() {
     settleFoldMotion();
     state.openDiagram(null);
@@ -439,6 +494,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
     save([...entities, entity]);
     // A new diagram is created to be filled in, so open it and bring it into view.
     open(entity.id);
+    reveal(entity);
   }
   /** Move a new diagram right, then down, until it no longer covers an existing one. */
   function freeSpot(start: XYPosition, size: { width: number; height: number }) {
@@ -522,9 +578,10 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
         remove(selection);
         return;
       }
-      if (active) return;
-      if ((event.ctrlKey || event.metaKey) && event.key === 'z' && history.length) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'z' && history.length
+          && (!active || event.target instanceof Element && event.target.closest('.diagram-entity, .diagram-board > .mf-transforms'))) {
         event.preventDefault();
+        event.stopPropagation();
         undo();
       }
     };
@@ -538,12 +595,14 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
     dragging: dragPositions?.has(entity.id),
     width: entity.size.width,
     height: entity.size.height,
-    zIndex: active === entity.id ? 2 : selection.includes(entity.id) ? 1 : 0,
+    measured: entity.size,
+    zIndex: zIndex(entity.id),
     selected: selection.includes(entity.id),
     draggable: !placement,
     data: {
       entity,
       editing: active === entity.id,
+      camera: cameraFor(entity),
       open,
       close,
       rename: renameDiagram,
@@ -624,7 +683,8 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
         drafts,
         workspaceActions,
         onImport: () => file.current?.click(),
-        workspaceZoom: viewport.zoom,
+        frame: frameView(opened, viewport.zoom, cameraFor(opened)),
+        saveView,
         importFit,
       }
     : undefined;
@@ -633,6 +693,12 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
       <main
         className={'diagram-board' + (placement ? ' is-placing-diagram' : '') + (panning ? ' is-panning' : '')}
         ref={board}
+        onPointerDownCapture={() => {
+          if (!draggingFrames.current) return;
+          draggingFrames.current = false;
+          setDragPositions(undefined);
+          setMoveGuides([]);
+        }}
         onClickCapture={(event) => {
           // The first click can replace the preview with an editor before the second click.
           if (event.detail !== 2 || placement || panning || !(event.target instanceof Element)) return;
@@ -771,6 +837,8 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
               void importFile(value).then(
                 () => {
                   drafts.clear();
+                  cameras.current.clear();
+                  setFrontOrder([]);
                   setSequenceTarget(undefined);
                   setHistory([]);
                   setExpansion(new Map());
@@ -789,6 +857,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
           }}
         />
         <ReactFlow<EntityNode>
+          id="workspace-flow"
           nodes={nodes}
           edges={[]}
           nodeTypes={nodeTypes}
@@ -798,6 +867,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
           maxZoom={16}
           deleteKeyCode={null}
           nodesConnectable={false}
+          autoPanOnNodeFocus={false}
           zoomOnDoubleClick={false}
           panOnDrag={[1, 2]}
           noPanClassName="workspace-nopan"
@@ -842,27 +912,32 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
                 }
                 return [...next];
               });
-          }}
-          onNodeDrag={(_, node, group) => {
-            const { positions, guides } = snapDrag(group.length ? group : [node]);
-            setDragPositions(positions);
-            setMoveGuides(guides);
-          }}
-          onNodeDragStop={(_, node, group) => {
-            const { positions } = snapDrag(group.length ? group : [node]);
+
+            const moved = changes.flatMap((change) =>
+              change.type === 'position' && change.position
+                ? [{ id: change.id, position: change.position, dragging: change.dragging }]
+                : []);
+            if (!moved.length) return;
+            const dragging = moved.some((item) => item.dragging);
+            const { positions, guides } = dragging || draggingFrames.current
+              ? snapDrag(moved)
+              : { positions: new Map(moved.map((item) => [item.id, item.position])), guides: [] };
+            if (dragging && !draggingFrames.current)
+              raise(moved.map((item) => item.id).sort((a, b) => zIndex(a) - zIndex(b)));
+            draggingFrames.current = dragging;
+            if (dragging) {
+              setDragPositions(positions);
+              setMoveGuides(guides);
+              return;
+            }
+            setDragPositions(undefined);
             setMoveGuides([]);
             const next = entities.map((entity) => {
               const position = positions.get(entity.id);
-              return position ? { ...entity, position } : entity;
+              return position && (position.x !== entity.position.x || position.y !== entity.position.y)
+                ? { ...entity, position } : entity;
             });
-            setDragPositions(undefined);
-            if (
-              next.some(
-                (entity, i) =>
-                  entity.position.x !== entities[i].position.x || entity.position.y !== entities[i].position.y,
-              )
-            )
-              save(next);
+            if (next.some((entity, i) => entity !== entities[i])) save(next);
           }}
         >
           <Background
@@ -880,7 +955,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
             }
           />
           {opened && slots && (
-            <ViewportPortal>
+            <CanvasViewportPortal>
               <div
                 className="diagram-editor"
                 data-diagram-id={opened.id}
@@ -918,10 +993,9 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
                 }}
                 style={{
                   left: dragPositions?.get(opened.id)?.x ?? opened.position.x,
-                  top: (dragPositions?.get(opened.id)?.y ?? opened.position.y) + titleHeight * titleScale(viewport.zoom, opened.size),
-                  width: opened.size.width * viewport.zoom,
-                  height: (opened.size.height - titleHeight * titleScale(viewport.zoom, opened.size)) * viewport.zoom,
-                  transform: `scale(${1 / viewport.zoom})`,
+                  top: (dragPositions?.get(opened.id)?.y ?? opened.position.y) + slots.frame.frameHeight - slots.frame.height,
+                  ...frameStyle(slots.frame),
+                  zIndex: zIndex(opened.id),
                 }}
               >
                 <Suspense fallback={<p>Opening diagram…</p>}>
@@ -940,7 +1014,7 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
                   )}
                 </Suspense>
               </div>
-            </ViewportPortal>
+            </CanvasViewportPortal>
           )}
         </ReactFlow>
         <NodeTransforms

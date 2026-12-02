@@ -61,7 +61,7 @@ export function NodeImg({ image }: { image: NodeImage }) {
   );
 }
 
-function DiagramNodeInner({ id, data: d, selected, dragging }: NodeProps<Node<NodeData>>) {
+function DiagramNodeInner({ id, data: d, selected, dragging, width, height }: NodeProps<Node<NodeData>>) {
   const STYLE_DEFAULTS = useStyleDefaults();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(d.label);
@@ -198,6 +198,7 @@ function DiagramNodeInner({ id, data: d, selected, dragging }: NodeProps<Node<No
       <SideHandles />
       <ShapeOutline
         shape={d.shape}
+        size={width && height ? { w: Math.max(1, Math.round(width) - 2), h: Math.max(1, Math.round(height) - 2) } : undefined}
         icon={tile}
         rounded={rounded}
         style={st}

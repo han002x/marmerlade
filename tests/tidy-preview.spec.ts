@@ -20,37 +20,17 @@ const ids = ['user', 'lb', 'w1', 'w2', 'db', 'replica'];
 
 type Centres = Record<string, { x: number; y: number }>;
 
-/** Centres scaled to a common frame: centred on their mean, unit RMS spread. */
-function normalise(c: Centres): Centres {
-  const pts = ids.map((id) => c[id]);
-  const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-  const my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-  const rms = Math.sqrt(pts.reduce((s, p) => s + (p.x - mx) ** 2 + (p.y - my) ** 2, 0) / pts.length);
-  return Object.fromEntries(ids.map((id) => [id, { x: (c[id].x - mx) / rms, y: (c[id].y - my) / rms }]));
-}
-
-async function editorCentres(page: Page): Promise<Centres> {
-  return page.evaluate((ids) => {
-    const out: Record<string, { x: number; y: number }> = {};
+async function centres(page: Page, scope: string): Promise<Centres> {
+  return page.evaluate(({ ids, scope }) => {
+    const out: Centres = {};
     for (const id of ids) {
-      const r = document.querySelector(`.diagram-editor .react-flow__node[data-id="${id}"]`)!.getBoundingClientRect();
+      const element = document.querySelector(`${scope} .react-flow__node[data-id="${id}"]`);
+      if (!element) continue;
+      const r = element.getBoundingClientRect();
       out[id] = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     }
     return out;
-  }, ids);
-}
-
-async function previewCentres(page: Page): Promise<Centres> {
-  return page.evaluate((ids) => {
-    const out: Record<string, { x: number; y: number }> = {};
-    for (const g of document.querySelectorAll('.diagram-preview svg :is(g.node, g.rough-node)[id]')) {
-      const id = g.id.match(/-flowchart-(.+)-\d+$/)?.[1];
-      if (!id || !ids.includes(id)) continue;
-      const r = g.getBoundingClientRect();
-      out[id] = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }
-    return out;
-  }, ids);
+  }, { ids, scope });
 }
 
 test('a pasted flowchart opens laid out as its preview shows it', async ({ page }) => {
@@ -67,16 +47,27 @@ test('a pasted flowchart opens laid out as its preview shows it', async ({ page 
   await expect(box).toHaveValue(/^flowchart LR/);
   // the preview layout lands once Mermaid has drawn: nodes then take its sizes
   await expect(page.locator('.diagram-editor .react-flow__node[data-id="user"] .mf-node.is-sized')).toBeVisible();
-  const editor = normalise(await editorCentres(page));
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    let last = '', stable = 0;
+    for (let i = 0; i < 120 && stable < 4; i++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const current = [...document.querySelectorAll('.diagram-editor .react-flow__node')]
+        .map(el => JSON.stringify(el.getBoundingClientRect())).join('|');
+      stable = current === last ? stable + 1 : 0;
+      last = current;
+    }
+  });
+  const editor = await centres(page, '.diagram-editor');
 
   // close the diagram: the board draws its preview
   await page.mouse.click(40, 500);
-  await expect(page.locator('.diagram-preview svg')).toBeVisible();
-  await expect.poll(async () => Object.keys(await previewCentres(page)).length).toBe(ids.length);
-  const preview = normalise(await previewCentres(page));
+  await expect(page.locator('.diagram-editor')).toHaveCount(0);
+  await expect.poll(async () => Object.keys(await centres(page, '.diagram-preview')).length).toBe(ids.length);
+  const preview = await centres(page, '.diagram-preview');
 
   for (const id of ids) {
-    expect(Math.abs(editor[id].x - preview[id].x), `${id} x`).toBeLessThan(0.05);
-    expect(Math.abs(editor[id].y - preview[id].y), `${id} y`).toBeLessThan(0.05);
+    expect(Math.abs(editor[id].x - preview[id].x), `${id} x`).toBeLessThan(1);
+    expect(Math.abs(editor[id].y - preview[id].y), `${id} y`).toBeLessThan(1);
   }
 });

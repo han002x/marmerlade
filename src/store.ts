@@ -29,6 +29,7 @@ import { dropParticipantLinks, findOwner, parseParticipantOwner, setParticipantL
 import {
   childrenOf,
   descendants,
+  translateGraph,
   foldWithRoom,
   groupOrigin,
   groupPlan,
@@ -276,7 +277,7 @@ interface State {
   /** set (or, with undefined, clear) the flow step of several edges */
   setEdgeOrder: (ids: string[], order: number | undefined, options?: { coalesce?: boolean }) => void;
   setEdgeOrders: (orders: ReadonlyMap<string, number | undefined>) => void;
-  moveNode: (id: string, position: { x: number; y: number }) => void;
+  moveNodes: (before: DiagramNode[], deltas: ReadonlyMap<string, Pick<Rect, 'x' | 'y'>>) => void;
   resizeNodes: (before: DiagramNode[], rects: ReadonlyMap<string, Rect>) => void;
   /** Enlarge a node so its text fits; never shrinks and records no history. */
   growNode: (id: string, size: { width?: number; height?: number }) => void;
@@ -331,7 +332,6 @@ const HISTORY_LIMIT = 100;
 
 export const useDiagram = create<State>((set, get) => {
   /** id of the node in an in-progress drag, so a drag coalesces to one undo */
-  let lastMoveId: string | null = null;
 
   /** key of the last style edit, so a slider/color drag coalesces to one undo */
   let lastStyleKey: string | null = null;
@@ -344,7 +344,6 @@ export const useDiagram = create<State>((set, get) => {
 
   /** Snapshot the current diagram onto the undo stack before a mutation. */
   const snapshot = (): Pick<State, 'history'> => {
-    lastMoveId = null; // any snapshotted change ends a drag-coalescing run
     lastStyleKey = null; // ...and ends a style-coalescing run
     syncing = false; // ...and ends a live-mermaid-sync run
     const { nodes, edges, direction, history } = get();
@@ -360,7 +359,6 @@ export const useDiagram = create<State>((set, get) => {
   const styleSnapshot = (key: string): Pick<State, 'history'> | null => {
     const coalesce = lastStyleKey === key && get().history.length > 0;
     lastStyleKey = key;
-    lastMoveId = null;
     syncing = false;
     if (coalesce) return null;
     const { nodes, edges, direction, history } = get();
@@ -528,7 +526,6 @@ export const useDiagram = create<State>((set, get) => {
     const entity = diagrams.find((item) => item.id === id);
     const flow = entity?.kind === 'flowchart' ? entity : diagrams.find((item) => item.kind === 'flowchart');
     const sequence = entity?.kind === 'sequence' ? entity : diagrams.find((item) => item.kind === 'sequence');
-    lastMoveId = null;
     lastStyleKey = null;
     syncing = false;
     set({
@@ -949,32 +946,12 @@ export const useDiagram = create<State>((set, get) => {
 
   setEdgeOrders: (orders) => applyEdgeOrders(orders),
 
-  moveNode: (id, position) =>
+  moveNodes: (before, deltas) =>
     set((s) => {
-      // coalesce a continuous drag of one node into a single history entry:
-      // only snapshot when the move starts on a different node than last time
-      const coalesce = lastMoveId === id && s.history.length > 0;
-      const hist = coalesce ? null : snapshot();
-      lastMoveId = id;
-      const kids = childrenOf(s.nodes);
-      if (kids.has(id)) {
-        // a group's card sits on its contents: dragging it carries them along
-        const from = groupOrigin(id, s.nodes, kids);
-        if (!from) return s;
-        const dx = position.x - from.x;
-        const dy = position.y - from.y;
-        const inside = new Set(descendants(id, kids));
-        return {
-          ...hist,
-          nodes: s.nodes.map((n) =>
-            inside.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n,
-          ),
-        };
-      }
-      return {
-        ...hist,
-        nodes: s.nodes.map((n) => (n.id === id ? { ...n, position } : n)),
-      };
+      if (s.nodes !== before) return s;
+      const moved = translateGraph(before, s.edges, deltas);
+      if (moved.nodes.every((node, i) => node === before[i])) return s;
+      return { ...snapshot(), ...moved };
     }),
 
   resizeNodes: (before, rects) =>
@@ -1302,7 +1279,6 @@ export const useDiagram = create<State>((set, get) => {
   // a fresh editing session — reset undo history rather than making it undoable.
   load: (incoming) => {
     const d = normalizeDiagram(incoming);
-    lastMoveId = null;
     lastStyleKey = null;
     set({
       diagrams: d.diagrams,

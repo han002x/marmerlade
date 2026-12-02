@@ -211,13 +211,16 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
         return true;
       }
       if (!isSequence(value)) throw new Error('Start with sequenceDiagram, flowchart, or graph.');
-      if (statements(value).length) await diagramSvg(value, appearance);
+      let nextSvg = '';
+      if (statements(value).length) nextSvg = await diagramSvg(value, appearance);
       else await validateSequence(value);
       if (!current() || ticket !== revision.current || initial !== useDiagram.getState().sequenceHistory)
         return false;
       if (slots) slots.drafts.delete(slots.diagramId);
       base.current = value;
       useDiagram.getState().setSequence(value);
+      setDrawing({ source: value, svg: nextSvg });
+      slots?.saveView();
       setDraft(value);
       setError('');
       setAction(undefined);
@@ -994,7 +997,7 @@ export default function SequenceEditor({ slots }: { slots?: SequenceSlots }) {
               sampleMessage={trialSvg ? sampleMessage : undefined}
               wrapSelected={explicit}
               onInsert={insertPlaced}
-              workspaceZoom={slots?.workspaceZoom}
+              frame={slots?.frame}
               svg={svg}
               source={source}
               rows={rows}

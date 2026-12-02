@@ -37,7 +37,7 @@ test('sequence elements take styles that follow edits, undo, save and the previe
   await expect(drawing.locator('[data-et="message"]').nth(0)).not.toHaveCSS('stroke', 'rgb(200, 68, 43)');
 
   // Undo restores the move, then removes the stroke.
-  await page.mouse.click(5, 400);
+  await page.locator('.diagram-editor .react-flow__pane').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('ControlOrMeta+z');
   await expect(drawing.locator('[data-et="message"]').first()).toHaveCSS('stroke', 'rgb(200, 68, 43)');
   await page.keyboard.press('ControlOrMeta+z');
@@ -50,7 +50,7 @@ test('sequence elements take styles that follow edits, undo, save and the previe
     })
     .toEqual({ 'p:A': { background: '#f6d6cf' } });
 
-  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  await page.locator('#workspace-flow > .react-flow__renderer > .react-flow__pane').click({ position: { x: 5, y: 5 } });
   await expect(page.locator('.diagram-preview [data-et="participant"][data-id="A"] rect')).toHaveCSS(
     'fill',
     'rgb(246, 214, 207)',

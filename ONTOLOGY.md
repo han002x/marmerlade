@@ -310,7 +310,9 @@ In the browser console or a script, the store takes the same data:
 ## Diagram entities
 
 Version 5 workspaces include a `diagrams` array. Each diagram is an independent
-entity with an ID, title, canvas position, and frame size. A flowchart entity has
+entity with an ID, title, canvas position, and frame size. An optional `camera`
+records the content center, scale, and reference frame size in diagram coordinates
+so editing, previewing, and reopening do not recenter moved elements. A flowchart entity has
 `kind: "flowchart"`, `nodes`, `edges`, and an optional `direction` (`TB` or `LR`, default `TB`). A sequence entity has
 `kind: "sequence"` and Mermaid `source`, plus optional `styles` and `links`.
 `links` maps a participant id to `{ pageIds?, deckIds? }`, ordered like a node's

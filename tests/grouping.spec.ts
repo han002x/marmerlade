@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('G groups and ungroups selected nodes, and undo restores the group', async ({ page }) => {
+test('B groups and ungroups selected nodes, and undo restores the group', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('marmerlade.diagram', JSON.stringify({ version: 3, diagram: {
       nodes: [
@@ -12,10 +12,10 @@ test('G groups and ungroups selected nodes, and undo restores the group', async 
   await page.goto('/');
   await page.locator('.mf-node').filter({ hasText: 'Alpha' }).click();
   await page.locator('.mf-node').filter({ hasText: 'Beta' }).click({ modifiers: ['ControlOrMeta'] });
-  await page.keyboard.press('g');
+  await page.keyboard.press('b');
   await expect(page.locator('.mf-sheet')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Ungroup' })).toBeVisible();
-  await page.keyboard.press('g');
+  await page.keyboard.press('b');
   await expect(page.locator('.mf-sheet')).toHaveCount(0);
   await expect(page.locator('.mf-node')).toHaveCount(2);
   await page.keyboard.press('ControlOrMeta+z');
@@ -35,7 +35,7 @@ test('ungrouping a folded group preserves its label and connections', async ({ p
   });
   await page.goto('/');
   await page.locator('.mf-node').filter({ hasText: 'Service' }).click();
-  await page.keyboard.press('g');
+  await page.keyboard.press('b');
   await expect(page.locator('.mf-node')).toHaveCount(4);
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
   await expect(page.locator('.mf-sheet')).toHaveCount(0);

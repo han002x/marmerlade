@@ -154,8 +154,8 @@ export type Side = 'top' | 'right' | 'bottom' | 'left';
 /**
  * An edge path from the last Tidy: the sides it leaves and enters by and the
  * bends in between, in canvas coordinates. `from` and `to` are the source and
- * target positions it was laid out for; once either end moves, the route no
- * longer fits and the edge is drawn as a plain curve.
+ * target positions it was laid out for; a rigid translation of both ends carries
+ * the route along. Moving one end independently invalidates the route.
  */
 export interface EdgeRoute {
   sourceSide: Side;
@@ -201,12 +201,21 @@ export interface Diagram {
   wikiFolders?: WikiFolder[];
 }
 
+/** The content center and scale in the diagram's own coordinates, independent of workspace zoom. */
+export interface DiagramCamera {
+  center: { x: number; y: number };
+  zoom: number;
+  width: number;
+  height: number;
+}
+
 /** A diagram placed on the shared workspace canvas. */
 export type DiagramEntity = {
   id: string;
   title: string;
   position: { x: number; y: number };
   size: { width: number; height: number };
+  camera?: DiagramCamera;
 } & (
   | { kind: 'flowchart'; nodes: DiagramNode[]; edges: DiagramEdge[]; direction?: FlowDirection }
   | {

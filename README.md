@@ -73,6 +73,10 @@ An agent not in the table can still follow the prompt if it runs shell commands.
 Have it use `--agent claude` to get a copy of the skills, then register the MCP
 server with [manual configuration](docs/mcp.md#connect-an-assistant).
 
+Using [Kiro Crew](https://kiro.dev/docs/crew.md)? Install the
+[Marmerlade Crew app](https://github.com/han002x/marmerlade-crew) instead. It
+shows the editor inside Crew and shares one workspace across all your sessions.
+
 The agent reads the code, builds a foldable diagram with wiki pages and a
 README deck, and opens it in your browser. Changes save to
 `docs.mermerlade.json`, so you can commit them with your code. After the

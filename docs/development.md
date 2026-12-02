@@ -24,6 +24,7 @@ npm run test:skills
 npx playwright install chromium
 npm run test:e2e
 npm run test:mcp:integration
+npm run test:serve
 npm run test:native
 ```
 

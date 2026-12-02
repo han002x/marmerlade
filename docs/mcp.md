@@ -136,6 +136,32 @@ Use `codex mcp list` to check registration and `/mcp` in a Codex session to
 inspect active servers. The CLI and IDE extension share the configuration.
 See [Codex's MCP guide](https://developers.openai.com/codex/mcp/).
 
+### One server for several sessions
+
+A workspace file has one owner, so two stdio servers cannot share it. To let
+several assistants and the browser use one workspace, run `serve` and point
+each assistant at its HTTP endpoint:
+
+```bash
+marmerlade serve --file /absolute/path/docs.mermerlade.json --port 4173
+```
+
+The MCP endpoint is `http://127.0.0.1:4173/mcp`. It accepts only requests
+addressed to the loopback host and refuses any request that carries an
+`Origin` header, so web pages cannot call it. Other programs on the same
+machine can, so use it only on a machine you trust. Without `--port`, `serve`
+picks a free port and prints it.
+
+`--origin <url>` lets the editor load from one more browser origin, such as
+a reverse proxy in front of `serve`. Repeat it for each origin. It does not
+open the MCP endpoint to that origin.
+
+### Kiro Crew
+
+Install the [Marmerlade Crew app](https://github.com/han002x/marmerlade-crew).
+It runs `marmerlade serve` as the app backend, registers its `/mcp` endpoint for
+every Crew session, and shows the editor in the Crew sidebar.
+
 ### Other clients
 
 For clients using `mcpServers` JSON, such as Claude Desktop and Cursor:

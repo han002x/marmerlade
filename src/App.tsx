@@ -383,18 +383,14 @@ function Canvas({ onTogglePanel, exporting, setExporting, welcome, slots }: {
   const [resizePreview, setResizePreview] = useState<ResizePreview | null>(null);
   const importFit = slots?.importFit;
   const lastImport = useRef(importFit);
+  // An import clears the diagram's camera, so this render fits the frame to the imported
+  // content from frame geometry (useFrameViewport); keep that fit. A fitView here would
+  // measure the pane before the workspace zoom settles and store a camera that overflows.
   useEffect(() => {
     if (lastImport.current === importFit) return;
     lastImport.current = importFit;
-    if (!slots || !importFit) return;
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        void fitView(embeddedFitOptions(slots.frame.workspaceZoom)).then(() => saveView?.());
-      });
-    });
-    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
-  }, [importFit, fitView, saveView, slots?.frame.workspaceZoom]);
+    if (importFit) saveView?.();
+  }, [importFit, saveView]);
   const commitResize = useCallback((rects: ResizePreview['rects']) => {
     useDiagram.getState().resizeNodes(storedNodes, rects);
     if (rects.size) saveView?.();

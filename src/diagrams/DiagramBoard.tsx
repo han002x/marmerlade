@@ -280,13 +280,22 @@ function Board({ Editor, showWelcome }: { Editor: FlowchartEditor; showWelcome: 
   const hash = useHash();
   const { screenToFlowPosition, setCenter, getViewport, setViewport, fitView } = useReactFlow();
   const [importFit, setImportFit] = useState(0);
+  /**
+   * Frame an imported diagram: first fit the workspace to the diagram, then refit the
+   * diagram's camera to its content. The camera must be fitted after the workspace zoom
+   * settles, because the frame's visible height (below its scaled title) depends on it.
+   */
   const frameImport = useCallback((id: string | null) => {
     if (!id || useDiagram.getState().activeDiagramId !== id) return;
-    cameras.current.set(id, { persisted: cameras.current.get(id)?.persisted });
-    setImportFit((revision) => revision + 1);
+    const refit = () => {
+      if (useDiagram.getState().activeDiagramId !== id) return;
+      // Dropping the current camera makes every view of the diagram fit its frame afresh.
+      cameras.current.set(id, { persisted: cameras.current.get(id)?.persisted });
+      setImportFit((revision) => revision + 1);
+    };
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (useDiagram.getState().activeDiagramId === id)
-        void fitView({ nodes: [{ id }], padding: 0.15, maxZoom: 0.85 });
+      if (useDiagram.getState().activeDiagramId !== id) return;
+      void fitView({ nodes: [{ id }], padding: 0.15, maxZoom: 0.85 }).then(refit, refit);
     }));
   }, [fitView]);
   const viewport = useViewport();

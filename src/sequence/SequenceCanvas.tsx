@@ -209,7 +209,9 @@ export default function SequenceCanvas({
     box: emptyBox,
     targets: new Map(),
   });
-  const frameViewport = useFrameViewport(frame, svg && geometry.source === source ? geometry.box : undefined);
+  // Fit only to a drawn diagram: the placeholder box stands in until Mermaid's drawing is
+  // mounted, and a camera fitted to it would frame the real drawing off-centre and cut off.
+  const frameViewport = useFrameViewport(frame, svg && geometry.source === source && geometry.box !== emptyBox ? geometry.box : undefined);
   const [drag, setDrag] = useState<{ id: string; position: XYPosition } | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [placementGuide, setPlacementGuide] = useState<{
